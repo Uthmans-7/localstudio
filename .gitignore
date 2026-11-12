@@ -1,0 +1,12 @@
+bench-out/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+dist/
+engine/
+test-files/generated/large.*
+test-files/malformed/zip_bomb.xlsx
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

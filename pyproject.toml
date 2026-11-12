@@ -1,0 +1,41 @@
+[project]
+name = "localstudio-tools"
+version = "0.1.0"
+description = "Corpus generation, round-trip verification and test tooling for LocalStudio"
+requires-python = ">=3.12"
+dependencies = [
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+    "python-pptx>=1.0",
+    "odfpy>=1.4",
+    "defusedxml>=0.7",
+    "lxml>=5.0",
+    "pillow>=10.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "pypdfium2>=5.15.2",
+]
+
+[tool.ruff]
+line-length = 79
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "D", "UP", "B", "ANN", "BLE"]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D103", "ANN201"]
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["engine: tests that need the bundled office engine running"]
