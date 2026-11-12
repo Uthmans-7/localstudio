@@ -1,0 +1,82 @@
+{
+  "engine": {
+    "name": "Collabora Online Development Edition (CODE)",
+    "version": "26.04.6.1",
+    "baseUrl": "https://www.collaboraoffice.com/repos/CollaboraOnline/CODE-deb/",
+    "packages": [
+      {
+        "file": "code-brand_26.04.6-1_all.deb",
+        "sha256": "323723804898682f11258c525b1d55218fd6d5977b8a2e82db8938101963755d"
+      },
+      {
+        "file": "collaboraoffice-dict-en_26.04.6-1_amd64.deb",
+        "sha256": "b1f54ae7e58a0c9e273bdb8b18a9d5828d9038c4e95f87c4273af1b6db93d650"
+      },
+      {
+        "file": "collaboraoffice-ure_26.04.6-1_amd64.deb",
+        "sha256": "36e177f25c5eab03ea8f73505ecf2dfd03dc021078c4ed2d3f51b7bfd8d7913c"
+      },
+      {
+        "file": "collaboraoffice_26.04.6-1_amd64.deb",
+        "sha256": "ef422b1f005822befc0f42f372df3a7de9a01eaf6a318909e4db6afb24fd120e"
+      },
+      {
+        "file": "collaboraofficebasis-calc_26.04.6-1_amd64.deb",
+        "sha256": "24bc4ffe97b384f54e23652e03b228613835df4cb80d447bd5484f7280c7e537"
+      },
+      {
+        "file": "collaboraofficebasis-core_26.04.6-1_amd64.deb",
+        "sha256": "7964b3b230e8ac1cdae1ba1acaf793d4756d85784b3ece058c193e0ab23632d7"
+      },
+      {
+        "file": "collaboraofficebasis-draw_26.04.6-1_amd64.deb",
+        "sha256": "92df4dafb8caa23a4d3d0efcc7975a2808110973a4d3238e60b17388933630f1"
+      },
+      {
+        "file": "collaboraofficebasis-en-us_26.04.6-1_amd64.deb",
+        "sha256": "204ec8234c98fc170017fda2a1a05e9373e15d746aa61de767a2eec2fe03e92b"
+      },
+      {
+        "file": "collaboraofficebasis-extension-pdf-import_26.04.6-1_amd64.deb",
+        "sha256": "ef5cac358ea5ff397b1fc0bc06a8144743188b5a83a4fae8ed051ae0f8ab6ec0"
+      },
+      {
+        "file": "collaboraofficebasis-graphicfilter_26.04.6-1_amd64.deb",
+        "sha256": "8b5b70e33f19737ed59020069126c98a19e8c2b4dd82c37922e83a2818196464"
+      },
+      {
+        "file": "collaboraofficebasis-images_26.04.6-1_amd64.deb",
+        "sha256": "bdc1bbcd95f9fcac33e080d112c1418d62b710aa2622818d05892f202f4b88e1"
+      },
+      {
+        "file": "collaboraofficebasis-impress_26.04.6-1_amd64.deb",
+        "sha256": "1ce880562eb1f016e1651674133618e1b77931fb5a401f485d5112aff7bfc28c"
+      },
+      {
+        "file": "collaboraofficebasis-math_26.04.6-1_amd64.deb",
+        "sha256": "0a8db55c3896bf9edb034f602287e152ffabe41ce1ab1c89173b5978f81d4e68"
+      },
+      {
+        "file": "collaboraofficebasis-ooofonts_26.04.6-1_amd64.deb",
+        "sha256": "93ee56e492efceae48f824df70b0a79c8667508ef16168bf524cbc2b1ae98a01"
+      },
+      {
+        "file": "collaboraofficebasis-ooolinguistic_26.04.6-1_amd64.deb",
+        "sha256": "520729b8ba9a92fde022e8754bf234d97a5c72d54bb6a1e23e5b97d9f8bc0adb"
+      },
+      {
+        "file": "collaboraofficebasis-writer_26.04.6-1_amd64.deb",
+        "sha256": "46c414e0354377e59170bf5651eb3a71e7a262acfafd153ed1ee933ecc2c00ea"
+      },
+      {
+        "file": "coolwsd_26.04.6.1-1_amd64.deb",
+        "sha256": "08a470c6435677e69f40a5d12aa89cb17163bb7376f9cdaa8b59dc9fb416a0aa"
+      }
+    ]
+  },
+  "pdfjs": {
+    "version": "6.5.438",
+    "url": "https://github.com/mozilla/pdf.js/releases/download/v6.5.438/pdfjs-6.5.438-dist.zip",
+    "sha256": "fcbe9ba21d9911843e3502adc178a7f549a524a4055f887bedc942e5490c6ba1"
+  }
+}

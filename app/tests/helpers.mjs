@@ -1,0 +1,130 @@
+// Shared helpers for the end-to-end tests: one app instance per test file,
+// working on copies of the corpus so originals are never modified.
+import { _electron, expect, test as base } from "@playwright/test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { electronArgs } from "../scripts/run.mjs";
+
+export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+export const corpus = path.join(repoRoot, "test-files");
+export const outRoot = path.join(repoRoot, "test-out");
+
+export function corpusFiles(folder) {
+  return fs
+    .readdirSync(path.join(corpus, folder))
+    .filter((name) => !name.endsWith(".png"))
+    .sort()
+    .map((name) => path.join(corpus, folder, name));
+}
+
+export const test = base.extend({
+  ctx: [
+    async ({}, use) => {
+      // Short path: the engine's Unix sockets live below it.
+      const base = fs.mkdtempSync(path.join(os.homedir(), ".cache", "ls-e2e-"));
+      const work = path.join(base, "work");
+      fs.mkdirSync(work, { recursive: true });
+      const headless = process.env.LOCALSTUDIO_SHOW === "1" ? [] : ["--ozone-platform=headless"];
+      const app = await _electron.launch({
+        args: electronArgs(headless),
+        env: {
+          ...process.env,
+          LOCALSTUDIO_TEST: "1",
+          LOCALSTUDIO_USER_DATA: path.join(base, "data"),
+          LOCALSTUDIO_TEST_DOWNLOADS: work,
+        },
+        timeout: 60_000,
+      });
+      const page = await app.firstWindow();
+      await page.waitForFunction(() => window.lsTest, null, { timeout: 30_000 });
+      await page.waitForFunction(() => window.lsTest.snapshot().engine.state !== "starting", null, { timeout: 150_000 });
+      const ctx = { app, page, work, base, userData: path.join(base, "data") };
+      await use(ctx);
+      await app.close().catch(() => {});
+      fs.rmSync(base, { recursive: true, force: true });
+    },
+    { scope: "worker" },
+  ],
+});
+
+export { expect };
+
+/** Copy a corpus file into the scratch directory and return the copy's path. */
+export function workCopy(ctx, source, name = path.basename(source)) {
+  const dest = path.join(ctx.work, name);
+  fs.copyFileSync(source, dest);
+  return dest;
+}
+
+export const snapshot = (ctx) => ctx.page.evaluate(() => window.lsTest.snapshot());
+
+export async function tabState(ctx, id) {
+  return (await snapshot(ctx)).tabs.find((t) => t.id === id);
+}
+
+/** Open a file and wait until it is loaded or has failed. */
+export async function open(ctx, filePath, timeout = 150_000) {
+  const result = await ctx.page.evaluate((p) => window.lsTest.openPath(p), filePath);
+  if (!result.ok) return { result, tab: null };
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const tab = await tabState(ctx, result.id);
+    if (tab.loaded || tab.failed) return { result, tab };
+    if (Date.now() > deadline) throw new Error(`timed out opening ${filePath}`);
+    // Text formats (CSV, TXT) make the engine ask for import options, exactly
+    // as a user would see; accept the detected defaults.
+    const frame = ctx.page.frames().find((f) => f.url().includes(result.id));
+    const ok = frame?.locator(".jsdialog-window button", { hasText: /^OK$/ }).first();
+    if (ok && (await ok.isVisible().catch(() => false))) await ok.click().catch(() => {});
+    await ctx.page.waitForTimeout(250);
+  }
+}
+
+export const close = (ctx, id, mode = "discard") =>
+  ctx.page.evaluate(([i, m]) => window.lsTest.closeTab(i, m), [id, mode]);
+
+export async function waitFor(ctx, id, predicateSource, timeout = 60_000) {
+  // Evaluated here, not in the page: the app's CSP forbids eval there.
+  const predicate = new Function("tab", `return (${predicateSource})`);
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const tab = await tabState(ctx, id);
+    if (tab && predicate(tab)) return tab;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${predicateSource}`);
+    await ctx.page.waitForTimeout(150);
+  }
+}
+
+export const uno = (ctx, id, command, args) =>
+  ctx.page.evaluate(([i, c, a]) => window.lsTest.uno(i, c, a), [id, command, args]);
+
+export const str = (value) => ({ type: "string", value });
+
+/** Make one real edit through the engine, appropriate to the document type. */
+export async function edit(ctx, id, filePath, marker = "LS-EDIT-MARKER") {
+  const ext = path.extname(filePath).slice(1).toLowerCase();
+  if (["xlsx", "xlsm", "xls", "xlsb", "ods", "csv"].includes(ext)) {
+    await uno(ctx, id, ".uno:GoToCell", { ToPoint: str("$Z$1") });
+    await uno(ctx, id, ".uno:EnterString", { StringName: str(marker) });
+  } else if (["pptx", "ppt", "odp"].includes(ext)) {
+    await uno(ctx, id, ".uno:InsertPage");
+  } else {
+    await uno(ctx, id, ".uno:InsertText", { Text: str(marker) });
+  }
+  return waitFor(ctx, id, "tab.dirty");
+}
+
+/** Save through the app and return the verification payload. */
+export async function save(ctx, id) {
+  const result = await ctx.page.evaluate((i) => window.lsTest.save(i), id);
+  expect(result.ok, `save failed: ${JSON.stringify(result)}`).toBe(true);
+  return result;
+}
+
+export function keep(sub, filePath, name = path.basename(filePath)) {
+  const dir = path.join(outRoot, sub);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(filePath, path.join(dir, name));
+}

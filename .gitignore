@@ -10,3 +10,7 @@ test-files/malformed/zip_bomb.xlsx
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+app/.cache/
+app/vendor/
+test-out/
+test-results/

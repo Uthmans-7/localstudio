@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Licenses and notices</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="licenses">
+    <div class="doc">
+      <h1>Licenses and notices</h1>
+      <p>
+        LocalStudio is a desktop shell around independent open-source components. They are bundled
+        unmodified; each keeps its own licence and branding. LocalStudio is not affiliated with or
+        endorsed by Collabora, The Document Foundation, Mozilla or Microsoft.
+      </p>
+      <table>
+        <tr><th>Component</th><th>Role</th><th>Licence</th><th>Licence texts in the installation</th></tr>
+        <tr>
+          <td>Collabora Online Development Edition (CODE)</td>
+          <td>Document editor server and web UI</td>
+          <td>MPL-2.0</td>
+          <td><code>engine/usr/share/doc/coolwsd/</code>, <code>engine/usr/share/coolwsd/</code></td>
+        </tr>
+        <tr>
+          <td>Collabora Office core (LibreOffice technology)</td>
+          <td>Document engine: layout, calculation, import/export filters</td>
+          <td>MPL-2.0, with LGPL-3.0+ and other components</td>
+          <td><code>engine/opt/collaboraoffice/LICENSE.html</code>, <code>engine/opt/collaboraoffice/NOTICE</code></td>
+        </tr>
+        <tr>
+          <td>Fonts shipped with the engine: Carlito, Caladea, Liberation, Noto, Amiri, DejaVu and others</td>
+          <td>Metric-compatible replacements for Calibri, Cambria, Arial, Times New Roman, Courier New; script coverage</td>
+          <td>SIL Open Font License 1.1 and others</td>
+          <td><code>engine/opt/collaboraoffice/share/fonts/truetype/</code>, listed in the engine LICENSE</td>
+        </tr>
+        <tr>
+          <td>pdf.js</td>
+          <td>PDF viewer</td>
+          <td>Apache-2.0</td>
+          <td><code>vendor/pdfjs/LICENSE</code></td>
+        </tr>
+        <tr>
+          <td>Electron (Chromium, Node.js)</td>
+          <td>Application shell</td>
+          <td>MIT; Chromium and Node.js licences</td>
+          <td><code>LICENSE</code> and <code>LICENSES.chromium.html</code> next to the executable</td>
+        </tr>
+        <tr>
+          <td>fflate</td>
+          <td>ZIP inspection</td>
+          <td>MIT</td>
+          <td><code>node_modules/fflate/LICENSE</code></td>
+        </tr>
+        <tr>
+          <td>bubblewrap (system package, not bundled)</td>
+          <td>Sandbox for the engine</td>
+          <td>LGPL-2.0+</td>
+          <td>provided by your distribution</td>
+        </tr>
+      </table>
+      <p>
+        Source code for the MPL-licensed components is available from
+        <code>github.com/CollaboraOnline/online</code> and <code>gerrit.collaboraoffice.com</code> (core).
+        "Collabora" and "Collabora Online" are trademarks of Collabora Ltd. "LibreOffice" is a trademark of
+        The Document Foundation. Microsoft, Word, Excel and PowerPoint are trademarks of Microsoft Corporation.
+      </p>
+      <p>See <code>THIRD-PARTY-NOTICES.md</code> in the LocalStudio source tree for details.</p>
+    </div>
+  </body>
+</html>

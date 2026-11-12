@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LocalStudio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header id="topbar">
+      <button id="home-tab" class="tab home active" title="Home (Alt+Home)" aria-label="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" /></svg>
+      </button>
+      <div id="tabs" role="tablist"></div>
+      <button id="open-btn" class="icon-btn" title="Open file (Ctrl+O)" aria-label="Open file">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+      <div class="spacer"></div>
+      <div id="actions">
+        <button id="save-btn" class="action" disabled title="Save (Ctrl+S)">Save</button>
+        <button id="saveas-btn" class="action" disabled title="Save As (Ctrl+Shift+S)">Save As</button>
+        <button id="export-btn" class="action" disabled title="Export as PDF (Ctrl+Shift+E)">Export PDF</button>
+      </div>
+    </header>
+
+    <div id="banners"></div>
+
+    <main id="stage">
+      <section id="home" class="view active">
+        <div class="home-inner">
+          <h1>LocalStudio</h1>
+          <p class="tagline">Open, edit and save office documents and PDFs. Everything stays on this computer.</p>
+          <div id="dropzone">
+            <button id="open-big" class="primary">Open file…</button>
+            <p>or drop files here</p>
+            <p class="formats">Word · Excel · PowerPoint · OpenDocument · CSV · PDF</p>
+          </div>
+          <div id="engine-status" class="status starting" role="status">Starting the office engine…</div>
+          <div class="recent-head">
+            <h2>Recent files</h2>
+            <button id="clear-recents" class="link" hidden>Clear</button>
+          </div>
+          <ul id="recents"></ul>
+          <p id="no-recents" class="muted">Files you open will appear here.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="toasts" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

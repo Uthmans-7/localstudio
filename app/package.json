@@ -1,0 +1,24 @@
+{
+  "name": "localstudio",
+  "productName": "LocalStudio",
+  "version": "0.1.0",
+  "description": "Offline desktop viewer and editor for office documents and PDFs",
+  "license": "MPL-2.0",
+  "author": "Muhammad Uthman",
+  "main": "src/main/main.js",
+  "scripts": {
+    "fetch-engine": "node scripts/fetch-engine.mjs",
+    "start": "node scripts/run.mjs",
+    "test": "playwright test",
+    "lint": "node --check src/main/*.js src/sandbox/*.js src/preload/*.js src/renderer/*.js",
+    "dist": "electron-builder --linux AppImage deb"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "electron": "^45.3.1",
+    "electron-builder": "^26.0.0"
+  }
+}
