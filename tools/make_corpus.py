@@ -54,6 +54,8 @@ from pptx.util import Pt as PPt
 ROOT = Path(__file__).resolve().parent.parent
 GENERATED = ROOT / "test-files" / "generated"
 MALFORMED = ROOT / "test-files" / "malformed"
+TEXT = ROOT / "test-files" / "text"
+HOSTILE = Path(__file__).resolve().parent / "hostile"
 
 URDU = "یہ اردو زبان میں ایک آزمائشی جملہ ہے۔ دستاویز دائیں سے بائیں ہے۔"
 ARABIC = "هذا نص تجريبي باللغة العربية للتحقق من الاتجاه من اليمين إلى اليسار."
@@ -641,6 +643,94 @@ def make_minimal_pdf(path: Path) -> None:
     path.write_bytes(out.getvalue())
 
 
+def make_text_files(directory: Path, malformed: Path) -> None:
+    """Write text, code and Markdown files in assorted encodings.
+
+    Every file is written as explicit bytes so that encoding, byte-order
+    mark and line endings are exactly what the tests expect to be preserved.
+    """
+    rtl = f"{URDU}\n{ARABIC}\n{MIXED}"
+    samples: dict[str, str] = {
+        "sample.json": (
+            '{\n  "name": "LocalStudio",\n  "urdu": "' + URDU + '",\n'
+            '  "arabic": "'
+            + ARABIC
+            + '",\n  "values": [1, 2.5, true, null]\n}\n'
+        ),
+        "config.yaml": (
+            "# Deployment settings\nservice:\n  name: localstudio\n"
+            '  replicas: 3\n  greeting: "' + ARABIC + '"\nfeatures:\n'
+            "  - offline\n  - sandboxed\n"
+        ),
+        "data.xml": (
+            '<?xml version="1.0" encoding="UTF-8"?>\n<catalog>\n'
+            '  <item id="1" lang="ur">' + URDU + "</item>\n"
+            '  <item id="2"><![CDATA[a < b && c]]></item>\n</catalog>\n'
+        ),
+        "settings.toml": (
+            '# Application settings\ntitle = "LocalStudio"\n\n[window]\n'
+            'width = 1400\nheight = 900\n\n[i18n]\ngreeting = "' + URDU + '"\n'
+        ),
+        "app.ini": (
+            "; Sample INI file\n[general]\nname=LocalStudio\noffline=true\n\n"
+            "[paths]\nbackups=~/.config/LocalStudio/backups\n"
+        ),
+        "notes.txt": "Plain text notes.\n\n"
+        + rtl
+        + "\n\nLast line without newline",
+        "service.log": "".join(
+            f"2026-11-13T10:00:{i:02d}Z INFO request id={i} status=200\n"
+            for i in range(40)
+        ),
+        "readme.md": (
+            "# Project notes\n\nSome **bold** and *italic* text, `code`, "
+            "and a [link](https://example.com/page).\n\n## اردو\n\n"
+            + URDU
+            + "\n\n- first\n- second\n\n"
+            "| Name | Qty |\n|------|-----|\n| Pens | 10 |\n\n"
+            '```json\n{"ok": true}\n```\n'
+        ),
+    }
+    for name, content in samples.items():
+        (directory / name).write_bytes(content.encode("utf-8"))
+
+    crlf = samples["sample.json"].replace("\n", "\r\n")
+    (directory / "crlf.json").write_bytes(crlf.encode("utf-8"))
+    (directory / "crlf_rtl.txt").write_bytes(
+        (rtl + "\nend\n").replace("\n", "\r\n").encode("utf-8")
+    )
+    (directory / "bom.yaml").write_bytes(
+        b"\xef\xbb\xbf" + samples["config.yaml"].encode("utf-8")
+    )
+    (directory / "utf16le_bom.txt").write_bytes(
+        b"\xff\xfe"
+        + (rtl + "\nUTF-16 LE\n").replace("\n", "\r\n").encode("utf-16-le")
+    )
+    (directory / "utf16be_bom.xml").write_bytes(
+        b"\xfe\xff" + samples["data.xml"].encode("utf-16-be")
+    )
+    (directory / "latin1.txt").write_bytes(
+        "Café déjà vu — façade\nSecond line: £5\n".encode("cp1252")
+    )
+    (directory / "mixed_eol.txt").write_bytes(b"one\r\ntwo\r\nthree\nfour\r\n")
+    (directory / "classic_mac.txt").write_bytes(b"alpha\rbeta\rgamma\r")
+    (directory / "empty.log").write_bytes(b"")
+
+    (malformed / "binary.txt").write_bytes(bytes(range(256)) * 8)
+    (malformed / "png_renamed.md").write_bytes(
+        (GENERATED / "picture.png").read_bytes()
+    )
+    (malformed / "odd_utf16.txt").write_bytes(b"\xff\xfeh\x00i\x00!")
+    (malformed / "utf32.txt").write_bytes(
+        b"\xff\xfe\x00\x00" + "hello".encode("utf-32-le")
+    )
+    (malformed / "bad_bom.json").write_bytes(b'\xef\xbb\xbf{"a": "\xff\xfe"}')
+    # Hand-written attack files live beside this script; "__PORT__" in them
+    # is replaced by the tests with a local listener's port.
+    for hostile in sorted(HOSTILE.iterdir()):
+        (malformed / hostile.name).write_bytes(hostile.read_bytes())
+
+
 def main() -> None:
     """Generate every synthetic corpus file."""
     GENERATED.mkdir(parents=True, exist_ok=True)
@@ -659,7 +749,9 @@ def main() -> None:
     make_malformed(
         MALFORMED, GENERATED / "complex.docx", GENERATED / "complex.xlsx"
     )
-    for folder in (GENERATED, MALFORMED):
+    TEXT.mkdir(parents=True, exist_ok=True)
+    make_text_files(TEXT, MALFORMED)
+    for folder in (GENERATED, MALFORMED, TEXT):
         for item in sorted(folder.iterdir()):
             print(
                 f"{item.relative_to(ROOT)}  {item.stat().st_size:>12,d} bytes"

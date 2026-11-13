@@ -123,15 +123,24 @@ async function openPath(filePath) {
   }
   const entry = server.register(filePath, info);
   addRecent(filePath);
+  const builtIn = info.kind === "text" || info.kind === "image";
   return {
     ok: true,
     id: entry.id,
     kind: info.kind,
+    ext: info.ext,
     path: filePath,
     name: path.basename(filePath),
     warnings: info.warnings,
-    canVerify: Boolean(info.fingerprint),
-    url: info.kind === "pdf" ? server.pdfUrl(entry) : server.editorUrl(entry, engine.editorPath),
+    canVerify: Boolean(info.fingerprint) || info.kind === "text",
+    meta: info.meta || null,
+    // Built-in viewers get the bytes from the shell, not from a URL of their own.
+    fileUrl: builtIn ? server.fileUrl(entry) : null,
+    url: builtIn
+      ? server.viewerUrl(entry)
+      : info.kind === "pdf"
+        ? server.pdfUrl(entry)
+        : server.editorUrl(entry, engine.editorPath),
   };
 }
 
@@ -168,6 +177,33 @@ async function chooseTarget(id, mode, forcedPath) {
   return { ok: true, fileName: path.basename(target) };
 }
 
+/** "Save As" for the built-in editors: ask where, then write a copy atomically. */
+async function saveFileAs(id, bytes, forcedPath) {
+  const entry = server.files.get(id);
+  if (!entry) return { ok: false, error: "The document is no longer open." };
+  let target = forcedPath;
+  if (!target) {
+    const ext = path.extname(entry.path).slice(1) || "txt";
+    const result = await dialog.showSaveDialog(win, {
+      title: "Save As",
+      defaultPath: entry.path,
+      filters: [
+        { name: `${ext.toUpperCase()} (*.${ext})`, extensions: [ext] },
+        { name: "All files", extensions: ["*"] },
+      ],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+    target = result.filePath;
+    if (!path.extname(target)) target += `.${ext}`;
+  }
+  if (path.resolve(target) === entry.path) return server.saveBytes(id, Buffer.from(bytes), true);
+  return server.saveCopy(id, Buffer.from(bytes), path.resolve(target));
+}
+
+// Test mode only: native dialogs cannot be driven, so confirmations are
+// answered from a queue and recorded.
+const testDialogs = { answers: [], log: [] };
+
 function registerIpc() {
   const fromShell = (event) => event.senderFrame === win.webContents.mainFrame;
   const handle = (channel, fn) =>
@@ -190,10 +226,12 @@ function registerIpc() {
       properties: ["openFile", "multiSelections"],
       filters: [
         { name: "Documents", extensions: SUPPORTED },
-        { name: "Word processing", extensions: [...FAMILIES.word, "doc", "dot", "odt", "ott", "rtf", "txt"] },
+        { name: "Word processing", extensions: [...FAMILIES.word, "doc", "dot", "odt", "ott", "rtf"] },
         { name: "Spreadsheets", extensions: [...FAMILIES.sheet, "xlsb", "xls", "xlt", "ods", "ots", "csv", "tsv"] },
         { name: "Presentations", extensions: [...FAMILIES.slides, "ppt", "pps", "odp", "otp"] },
         { name: "PDF", extensions: ["pdf"] },
+        { name: "Text, code and Markdown", extensions: FAMILIES.code },
+        { name: "Images", extensions: FAMILIES.image },
       ],
     });
     return result.canceled ? [] : result.filePaths;
@@ -213,7 +251,18 @@ function registerIpc() {
     const known = [...server.files.values()].some((f) => f.path === filePath || f.backupPath === filePath);
     if (known) shell.showItemInFolder(filePath);
   });
+  handle("save-file", (id, bytes, force) => server.saveBytes(String(id), Buffer.from(bytes), Boolean(force)));
+  handle("save-file-as", (id, bytes, forcedPath) => saveFileAs(String(id), bytes, TEST_MODE ? forcedPath : undefined));
+  handle("test-control", (command) => {
+    if (!TEST_MODE) throw new Error("forbidden");
+    if (Array.isArray(command?.answers)) testDialogs.answers.push(...command.answers.map(Number));
+    return testDialogs.log.splice(0);
+  });
   handle("confirm", async (options) => {
+    if (TEST_MODE) {
+      testDialogs.log.push({ message: String(options.message || ""), detail: String(options.detail || "") });
+      return testDialogs.answers.length ? testDialogs.answers.shift() : 0;
+    }
     const result = await dialog.showMessageBox(win, {
       type: "question",
       message: String(options.message || ""),

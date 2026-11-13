@@ -1,0 +1,9 @@
+# Application settings
+title = "LocalStudio"
+
+[window]
+width = 1400
+height = 900
+
+[i18n]
+greeting = "یہ اردو زبان میں ایک آزمائشی جملہ ہے۔ دستاویز دائیں سے بائیں ہے۔"

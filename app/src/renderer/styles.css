@@ -96,6 +96,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .kind.sheet { background: #1d7044; }
 .kind.slides { background: #c1502e; }
 .kind.pdf { background: #b3261e; }
+.kind.text { background: #475467; }
+.kind.image { background: #6d3fc4; }
 .kind.other { background: #667085; }
 .tab .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .dirty { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); visibility: hidden; }

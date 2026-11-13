@@ -1,0 +1,8 @@
+﻿# Deployment settings
+service:
+  name: localstudio
+  replicas: 3
+  greeting: "هذا نص تجريبي باللغة العربية للتحقق من الاتجاه من اليمين إلى اليسار."
+features:
+  - offline
+  - sandboxed

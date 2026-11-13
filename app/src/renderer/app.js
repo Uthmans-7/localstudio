@@ -36,12 +36,18 @@ function toast(text, ms = 4000) {
 
 function kindOf(name) {
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  if (["docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "rtf", "txt", "fodt"].includes(ext)) return ["word", "W"];
+  if (["docx", "docm", "dotx", "dotm", "doc", "dot", "odt", "ott", "rtf", "fodt"].includes(ext)) return ["word", "W"];
   if (["xlsx", "xlsm", "xltx", "xltm", "xlsb", "xls", "xlt", "ods", "ots", "csv", "tsv", "fods"].includes(ext)) return ["sheet", "X"];
   if (["pptx", "pptm", "potx", "potm", "ppsx", "ppsm", "ppt", "pps", "pot", "odp", "otp", "fodp"].includes(ext)) return ["slides", "P"];
   if (ext === "pdf") return ["pdf", "P"];
+  if (["md", "markdown"].includes(ext)) return ["text", "M"];
+  if (["txt", "log", "json", "yaml", "yml", "xml", "toml", "ini"].includes(ext)) return ["text", "T"];
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "tif", "tiff"].includes(ext)) return ["image", "I"];
   return ["other", "?"];
 }
+
+/** Tabs whose content the user can change and must be asked about before closing. */
+const editable = (tab) => tab.kind === "office" || (tab.kind === "text" && !tab.meta?.readOnly);
 
 const activeTab = () => state.tabs.find((t) => t.id === state.activeId) || null;
 const tabById = (id) => state.tabs.find((t) => t.id === id) || null;
@@ -95,8 +101,9 @@ function renderChrome() {
   }
   const tab = activeTab();
   const office = tab?.kind === "office" && tab.loaded && !tab.failed;
-  $("save-btn").disabled = !(office || (tab?.kind === "pdf" && tab.loaded));
-  $("saveas-btn").disabled = !office;
+  const text = tab?.kind === "text" && tab.loaded && !tab.failed;
+  $("save-btn").disabled = !(office || (tab?.kind === "pdf" && tab.loaded) || (text && !tab.meta.readOnly));
+  $("saveas-btn").disabled = !(office || text);
   $("export-btn").disabled = !office;
   document.title = tab ? `${tab.dirty ? "• " : ""}${tab.name} — LocalStudio` : "LocalStudio";
   renderBanners();
@@ -107,6 +114,7 @@ function activate(id) {
   renderChrome();
   const tab = activeTab();
   if (tab?.kind === "office" && tab.loaded) post(tab, "Grab_Focus");
+  if (tab?.viewer && tab.loaded) viewerPost(tab, { type: "command", name: "focus" });
 }
 
 function cycle(step) {
@@ -149,7 +157,16 @@ function createTab(info, position = state.tabs.length) {
   tab.button.addEventListener("auxclick", (event) => {
     if (event.button === 1) closeTab(tab.id);
   });
-  tab.frame = el("iframe", { src: info.url, title: info.name, allow: "clipboard-read; clipboard-write; fullscreen" });
+  tab.viewer = info.kind === "text" || info.kind === "image";
+  tab.ext = info.ext || "";
+  tab.meta = info.meta || null;
+  tab.fileUrl = info.fileUrl || null;
+  tab.requests = new Map();
+  // Built-in viewers render untrusted content, so their frame is sandboxed:
+  // an opaque origin that cannot reach this page, its bridge, or storage.
+  tab.frame = tab.viewer
+    ? el("iframe", { src: info.url, title: info.name, sandbox: "allow-scripts" })
+    : el("iframe", { src: info.url, title: info.name, allow: "clipboard-read; clipboard-write; fullscreen" });
   tab.view = el("section", { class: "view" }, [tab.frame]);
   if (info.kind === "pdf") tab.frame.addEventListener("load", () => watchPdf(tab));
 
@@ -201,7 +218,7 @@ function removeTab(tab) {
 async function closeTab(id, mode = "ask") {
   const tab = tabById(id);
   if (!tab) return true;
-  if (tab.kind === "office" && tab.dirty && mode !== "discard") {
+  if (editable(tab) && tab.dirty && mode !== "discard") {
     let choice = mode === "save" ? 0 : 1;
     if (mode === "ask") {
       activate(tab.id);
@@ -226,7 +243,7 @@ async function closeTab(id, mode = "ask") {
 }
 
 async function quit() {
-  const dirty = state.tabs.filter((t) => t.kind === "office" && t.dirty);
+  const dirty = state.tabs.filter((t) => editable(t) && t.dirty);
   if (dirty.length) {
     const choice = await ls.confirm({
       message: `You have unsaved changes in ${dirty.length} document${dirty.length > 1 ? "s" : ""}.`,
@@ -256,9 +273,13 @@ function post(tab, MessageId, Values) {
 }
 
 window.addEventListener("message", (event) => {
-  if (event.origin !== state.engineOrigin) return;
   const tab = state.tabs.find((t) => t.frame.contentWindow === event.source);
   if (!tab) return;
+  if (tab.viewer) {
+    if (event.origin === "null") onViewerMessage(tab, event.data); // sandboxed frames have an opaque origin
+    return;
+  }
+  if (event.origin !== state.engineOrigin) return;
   let msg;
   try {
     msg = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
@@ -321,6 +342,7 @@ function failTab(tab, message) {
 }
 
 function save(tab) {
+  if (tab.kind === "text") return saveText(tab);
   if (tab.kind === "pdf") {
     const viewer = tab.frame.contentWindow?.PDFViewerApplication;
     if (viewer) viewer.downloadOrSave();
@@ -340,6 +362,7 @@ function save(tab) {
 }
 
 async function saveAs(tab, mode, forcedPath) {
+  if (tab.kind === "text" && mode === "saveas") return saveText(tab, { as: true, forcedPath });
   if (tab.kind !== "office" || !tab.loaded || tab.failed) return { ok: false, error: "not available" };
   const target = await ls.chooseTarget(tab.id, mode, forcedPath);
   if (!target.ok) return target;
@@ -386,6 +409,134 @@ ls.on("file-saved-as", async (payload) => {
   await openPath(payload.path, position);
   toast(`Saved as ${name}`);
 });
+
+// ------------------------------------------------- built-in viewers ----
+
+function viewerPost(tab, message, transfer = []) {
+  // "*" because a sandboxed frame has no addressable origin; the frame was
+  // created here and every incoming message is matched to it by identity.
+  tab.frame.contentWindow?.postMessage(message, "*", transfer);
+}
+
+async function initViewer(tab) {
+  try {
+    const response = await fetch(tab.fileUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    viewerPost(tab, { type: "init", name: tab.name, ext: tab.ext, meta: tab.meta, bytes }, [bytes]);
+  } catch (err) {
+    failTab(tab, `The file could not be read (${err.message}).`);
+  }
+}
+
+function onViewerMessage(tab, message) {
+  if (!message || typeof message.type !== "string") return;
+  switch (message.type) {
+    case "ready":
+      tab.loaded = false;
+      initViewer(tab);
+      break;
+    case "loaded":
+      tab.loaded = true;
+      tab.loadMs = Math.round(performance.now() - tab.openedAt);
+      tab.info = message.info || {};
+      tab.pages = tab.info.pages || null;
+      renderChrome();
+      break;
+    case "dirty":
+      tab.dirty = Boolean(message.dirty);
+      renderChrome();
+      break;
+    case "failed":
+      failTab(tab, String(message.message || "This file could not be displayed."));
+      break;
+    case "content": {
+      const resolve = tab.requests.get(message.requestId);
+      tab.requests.delete(message.requestId);
+      resolve?.(message);
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function requestContent(tab, validate) {
+  return new Promise((resolve, reject) => {
+    const requestId = crypto.randomUUID();
+    const timer = setTimeout(() => {
+      tab.requests.delete(requestId);
+      reject(new Error("The editor did not respond."));
+    }, 60_000);
+    tab.requests.set(requestId, (message) => {
+      clearTimeout(timer);
+      resolve(message);
+    });
+    viewerPost(tab, { type: "get-content", requestId, validate });
+  });
+}
+
+/** Save from the built-in text editor through the app's one save path. */
+async function saveText(tab, { as = false, forcedPath } = {}) {
+  if (!tab.loaded || tab.failed) return { ok: false, error: "not loaded" };
+  if (!as && tab.meta.readOnly) return { ok: false, error: "read-only" };
+  let content;
+  try {
+    content = await requestContent(tab, true);
+  } catch (err) {
+    addBanner(tab, "error", err.message);
+    return { ok: false, error: err.message };
+  }
+  if (content.problems.length) {
+    const choice = await ls.confirm({
+      message: `"${tab.name}" has syntax errors.`,
+      detail: `${content.problems.join("\n")}\n\nYou can save it anyway.`,
+      buttons: ["Save Anyway", "Cancel"],
+      cancelId: 1,
+    });
+    if (choice !== 0) return { ok: false, canceled: true, problems: content.problems };
+  }
+  if (content.note) addBanner(tab, "warn", content.note);
+  const bytes = new Uint8Array(content.bytes);
+  // Registered before anything is written: the "file-saved" event that
+  // carries the verification result resolves it.
+  const saved = new Promise((resolve) => tab.saveWaiters.push(resolve));
+
+  if (as) {
+    const result = await ls.saveFileAs(tab.id, bytes, forcedPath);
+    if (!result.ok) {
+      tab.saveWaiters.length = 0;
+      if (!result.canceled) addBanner(tab, "error", result.error || "The file could not be saved.");
+      return result;
+    }
+    if (result.path) {
+      // Continue working in the new file.
+      const position = state.tabs.indexOf(tab);
+      removeTab(tab);
+      await openPath(result.path, position);
+      toast(`Saved as ${result.path.slice(result.path.lastIndexOf("/") + 1)}`);
+      return { ...result, problems: content.problems };
+    }
+  }
+
+  let result = as ? { ok: true } : await ls.saveFile(tab.id, bytes, false);
+  if (result.conflict) {
+    const choice = await ls.confirm({
+      message: `"${tab.name}" was changed by another program after you opened it.`,
+      detail: "Saving will replace those changes with yours. A backup of the file as it is now will be kept.",
+      buttons: ["Overwrite", "Cancel"],
+      cancelId: 1,
+    });
+    result = choice === 0 ? await ls.saveFile(tab.id, bytes, true) : { ok: false, canceled: true };
+  }
+  if (!result.ok) {
+    tab.saveWaiters.length = 0;
+    if (!result.canceled) addBanner(tab, "error", result.error || "The file could not be saved.");
+    return result;
+  }
+  viewerPost(tab, { type: "saved" });
+  return { ...(await saved), problems: content.problems };
+}
 
 // --------------------------------------------------------- pdf frame ----
 
@@ -549,6 +700,7 @@ window.addEventListener("drop", async (event) => {
           failed: t.failed, error: t.error || null, loadMs: t.loadMs, pages: t.pages || null,
           banners: t.banners.map((b) => ({ kind: b.kind, message: b.message, items: b.items || [] })),
           lastSave: t.lastSave, lastSaveAs: t.lastSaveAs || null,
+          viewer: Boolean(t.viewer), info: t.info || null, meta: t.meta || null,
         })),
       }),
       openPath,
@@ -556,6 +708,9 @@ window.addEventListener("drop", async (event) => {
       closeTab,
       save: (id) => save(tabById(id)),
       saveAs: (id, mode, forcedPath) => saveAs(tabById(id), mode, forcedPath),
+      frameOf: (id) => tabById(id)?.frame,
+      answerDialogs: (answers) => ls.testControl({ answers }),
+      dialogLog: () => ls.testControl({}),
       uno: (id, Command, Args) => post(tabById(id), "Send_UNO_Command", { Command, Args }),
       post: (id, messageId, values) => post(tabById(id), messageId, values),
     };

@@ -13,7 +13,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { compareFingerprints } = require("./inspect.js");
+const { compareFingerprints, compareTextMeta } = require("./inspect.js");
 
 const MAX_UPLOAD = 600 << 20;
 const MAX_BACKUPS = 40;
@@ -165,6 +165,8 @@ class LocalServer {
       name: `${stem}.${info.ext}`,
       kind: info.kind,
       baseline: info.fingerprint || null,
+      meta: info.meta || null, // text: encoding and line endings; images: format
+      loadedMtimeMs: null, // viewer-opened files: mtime when the bytes were handed out
       backupPath: null,
       pending: null, // {path, mode: "saveas"|"export"} set just before Action_SaveAs
       discardExitSave: true,
@@ -187,6 +189,16 @@ class LocalServer {
     return `${this.engineOrigin}${editorPath}?${params}`;
   }
 
+  /** URL of a built-in viewer page (text/Markdown editor or image viewer). */
+  viewerUrl(entry) {
+    return `${this.origin}/viewers/${entry.kind === "image" ? "image" : "text"}.html`;
+  }
+
+  /** Token-protected URL the shell uses to read the file's bytes. */
+  fileUrl(entry) {
+    return `${this.origin}/file/${entry.id}?t=${entry.token}`;
+  }
+
   pdfUrl(entry) {
     const file = `/pdf/${entry.id}?t=${entry.token}`;
     return `${this.origin}/pdfjs/web/viewer.html?file=${encodeURIComponent(file)}`;
@@ -198,20 +210,30 @@ class LocalServer {
     if (req.headers.host !== `127.0.0.1:${this.port}`) throw Object.assign(new Error("bad host"), { status: 403 });
     if (req.method !== "GET" && req.method !== "HEAD") throw Object.assign(new Error("method"), { status: 405 });
     const url = new URL(req.url, this.origin);
-    const pdf = /^\/pdf\/([0-9a-f]{24})$/.exec(url.pathname);
-    if (pdf) {
-      const entry = this.files.get(pdf[1]);
+    const file = /^\/(pdf|file)\/([0-9a-f]{24})$/.exec(url.pathname);
+    if (file) {
+      const entry = this.files.get(file[2]);
       if (!entry || !tokensEqual(url.searchParams.get("t"), entry.token)) {
         throw Object.assign(new Error("forbidden"), { status: 403 });
       }
+      const mtimeMs = (await fs.promises.stat(entry.path)).mtimeMs;
       const data = await fs.promises.readFile(entry.path);
-      res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": data.length, "Cache-Control": "no-store" });
+      entry.loadedMtimeMs = mtimeMs;
+      res.writeHead(200, {
+        "Content-Type": file[1] === "pdf" ? "application/pdf" : "application/octet-stream",
+        "Content-Length": data.length,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
       res.end(data);
       return;
     }
     let root;
     let rel;
-    if (url.pathname.startsWith("/app/")) [root, rel] = [this.appRoot, url.pathname.slice(5)];
+    const viewer = url.pathname.startsWith("/viewers/");
+    if (viewer) [root, rel] = [path.join(this.appRoot, "viewers"), url.pathname.slice(9)];
+    else if (url.pathname.startsWith("/app/viewers/")) throw Object.assign(new Error("not found"), { status: 404 });
+    else if (url.pathname.startsWith("/app/")) [root, rel] = [this.appRoot, url.pathname.slice(5)];
     else if (url.pathname.startsWith("/pdfjs/")) [root, rel] = [this.pdfjsRoot, url.pathname.slice(7)];
     else throw Object.assign(new Error("not found"), { status: 404 });
     const target = path.resolve(root, decodeURIComponent(rel));
@@ -228,7 +250,23 @@ class LocalServer {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     };
-    if (url.pathname.startsWith("/app/")) {
+    if (viewer) {
+      // Viewer pages render untrusted content. They are framed with
+      // sandbox="allow-scripts" (an opaque origin: no access to the shell,
+      // no storage) and may load nothing except their own script and style
+      // and in-memory images. No network, no frames, no forms, no eval.
+      headers["Content-Security-Policy"] =
+        `default-src 'none'; script-src ${this.origin}/viewers/; style-src ${this.origin}/viewers/ 'nonce-NONCE'; ` +
+        `img-src blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors ${this.origin}; sandbox allow-scripts`;
+      if (target.endsWith(".html")) {
+        const nonce = crypto.randomBytes(18).toString("base64");
+        data = Buffer.from(data.toString("utf8").replaceAll("__CSP_NONCE__", nonce));
+        headers["Content-Length"] = data.length;
+        headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace("NONCE", nonce);
+      } else {
+        headers["Content-Security-Policy"] = "default-src 'none'";
+      }
+    } else if (url.pathname.startsWith("/app/")) {
       headers["Content-Security-Policy"] =
         `default-src 'self'; frame-src 'self' ${this.engineOrigin}; img-src 'self' data:; ` +
         "style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'";
@@ -317,19 +355,67 @@ class LocalServer {
       return json(200, { LastModifiedTime: fs.statSync(entry.path).mtime.toISOString() });
     }
     const expected = req.headers["x-cool-wopi-timestamp"];
-    const stat = fs.statSync(entry.path);
-    if (expected && expected !== stat.mtime.toISOString() && !entry.allowOverwrite) {
+    const changed = Boolean(expected) && expected !== fs.statSync(entry.path).mtime.toISOString();
+    if (body.length === 0) throw Object.assign(new Error("refusing to save an empty document"), { status: 400 });
+    const result = this.commit(entry, body, { changed, force: entry.allowOverwrite });
+    if (result.conflict) {
       // File changed on disk since the engine loaded it: let the editor ask.
       entry.allowOverwrite = true;
       return json(409, { COOLStatusCode: 1010 });
     }
-    if (body.length === 0) throw Object.assign(new Error("refusing to save an empty document"), { status: 400 });
+    entry.allowOverwrite = false;
+    json(200, { LastModifiedTime: result.mtime.toISOString() });
+  }
 
+  /**
+   * The one place a user's file is overwritten, for the engine and for the
+   * built-in editors alike: refuse if the file changed on disk (unless
+   * forced), back up the current file once per session, write atomically,
+   * then verify the result in the background.
+   */
+  commit(entry, body, { changed, force }) {
+    if (changed && !force) return { conflict: true };
     if (!entry.backupPath) entry.backupPath = this.backup(entry.path);
     atomicWrite(entry.path, body);
-    entry.allowOverwrite = false;
-    json(200, { LastModifiedTime: fs.statSync(entry.path).mtime.toISOString() });
+    const stat = fs.statSync(entry.path);
+    entry.loadedMtimeMs = stat.mtimeMs;
     this.verifyAfterSave(entry, body);
+    return { conflict: false, mtime: stat.mtime };
+  }
+
+  /** Save from a built-in editor (text/Markdown). */
+  saveBytes(id, body, force) {
+    const entry = this.files.get(id);
+    if (!entry || entry.closed) return { ok: false, error: "The document is no longer open." };
+    if (entry.kind !== "text") return { ok: false, error: "This document type cannot be saved here." };
+    if (entry.meta?.readOnly) return { ok: false, error: "This document is read-only." };
+    if (body.length > MAX_UPLOAD) return { ok: false, error: "The document is too large to save." };
+    let stat;
+    try {
+      stat = fs.statSync(entry.path);
+    } catch {
+      stat = null; // deleted or moved: recreate it, there is nothing to conflict with
+    }
+    const changed = Boolean(stat) && entry.loadedMtimeMs !== null && stat.mtimeMs !== entry.loadedMtimeMs;
+    try {
+      const result = this.commit(entry, body, { changed, force: Boolean(force) });
+      return result.conflict ? { ok: false, conflict: true } : { ok: true };
+    } catch (err) {
+      return { ok: false, error: `The file could not be written (${err.code || err.message}).` };
+    }
+  }
+
+  /** Write a copy to a new path chosen by the user ("Save As" from a built-in editor). */
+  saveCopy(id, body, target) {
+    const entry = this.files.get(id);
+    if (!entry || entry.closed) return { ok: false, error: "The document is no longer open." };
+    if (entry.kind !== "text") return { ok: false, error: "This document type cannot be saved here." };
+    try {
+      atomicWrite(target, body);
+    } catch (err) {
+      return { ok: false, error: `The file could not be written (${err.code || err.message}).` };
+    }
+    return { ok: true, path: target };
   }
 
   backup(filePath) {
@@ -352,7 +438,17 @@ class LocalServer {
   async verifyAfterSave(entry, body) {
     const payload = { id: entry.id, path: entry.path, backupPath: entry.backupPath, verified: false, losses: [] };
     try {
-      if (entry.baseline) {
+      if (entry.kind === "text") {
+        // Text: the bytes written are exactly the editor's; confirm that what
+        // is on disk is still text and kept its encoding and line endings.
+        const result = await this.inspect(body, path.extname(entry.name).slice(1));
+        if (!result.ok) {
+          payload.error = `The saved file did not pass validation: ${result.error}`;
+        } else {
+          payload.verified = true;
+          payload.losses = compareTextMeta(entry.meta, result.meta);
+        }
+      } else if (entry.baseline) {
         const result = await this.inspect(body, path.extname(entry.name).slice(1));
         if (!result.ok) {
           payload.error = `The saved file did not pass validation: ${result.error}`;

@@ -150,7 +150,7 @@ export const str = (value) => ({ type: "string", value });
 /** Make one real edit through the engine, appropriate to the document type. */
 export async function edit(ctx, id, filePath, marker = "LS-EDIT-MARKER") {
   const ext = path.extname(filePath).slice(1).toLowerCase();
-  if (["csv", "tsv", "txt"].includes(ext)) await enterEditMode(ctx, id);
+  if (["csv", "tsv"].includes(ext)) await enterEditMode(ctx, id);
   if (["xlsx", "xlsm", "xls", "xlsb", "ods", "csv"].includes(ext)) {
     await uno(ctx, id, ".uno:GoToCell", { ToPoint: str("$Z$1") });
     await uno(ctx, id, ".uno:EnterString", { StringName: str(marker) });
@@ -173,4 +173,35 @@ export function keep(sub, filePath, name = path.basename(filePath)) {
   const dir = path.join(outRoot, sub);
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(filePath, path.join(dir, name));
+}
+
+// ------------------------------------------------ built-in viewers ----
+
+/** The Playwright frame of a tab's sandboxed viewer. */
+export async function viewerFrame(ctx, id) {
+  const handle = await ctx.page.evaluateHandle((i) => window.lsTest.frameOf(i), id);
+  const frame = await handle.asElement().contentFrame();
+  await handle.dispose();
+  return frame;
+}
+
+/** Queue answers for the app's confirmation dialogs (0 = first button). */
+export const answerDialogs = (ctx, answers) => ctx.page.evaluate((a) => window.lsTest.answerDialogs(a), answers);
+
+/** Confirmation dialogs shown since the last call. */
+export const dialogLog = (ctx) => ctx.page.evaluate(() => window.lsTest.dialogLog());
+
+/** Run the app's Save for a tab and return its result without asserting. */
+export const trySave = (ctx, id) => ctx.page.evaluate((i) => window.lsTest.save(i), id);
+
+/** Count requests to a throwaway local HTTP listener; nothing in the app may ever reach it. */
+export async function trap() {
+  const http = await import("node:http");
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    hits.push(req.url);
+    res.end("x");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { port: server.address().port, hits, close: () => new Promise((resolve) => server.close(resolve)) };
 }
