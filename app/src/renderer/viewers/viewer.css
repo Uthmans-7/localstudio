@@ -103,6 +103,27 @@ button { font: inherit; color: inherit; }
 /* ---- text / Markdown ---- */
 #panes { flex: 1; min-height: 0; display: flex; }
 #editor { flex: 1 1 0; min-width: 0; height: 100%; }
+#preview { flex: 1 1 0; min-width: 0; height: 100%; overflow: auto; padding: 18px 28px 40px; border-left: 1px solid var(--line); }
+.view-editor #preview, .view-preview #editor { display: none; }
+.view-preview #preview { border-left: none; }
+.markdown-body { font: 15px/1.6 system-ui, "Segoe UI", "Noto Sans", "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif; overflow-wrap: anywhere; }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body h1, .markdown-body h2 { padding-bottom: 0.25em; border-bottom: 1px solid var(--line); }
+.markdown-body h1 { font-size: 1.8em; }
+.markdown-body h2 { font-size: 1.4em; }
+.markdown-body h3 { font-size: 1.15em; }
+.markdown-body code { font-family: var(--mono); font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 4px; background: var(--bar); }
+.markdown-body pre { padding: 12px 14px; border-radius: 6px; background: var(--bar); overflow: auto; }
+.markdown-body pre code { padding: 0; background: none; }
+.markdown-body blockquote { margin: 1em 0; padding: 0 1em; border-inline-start: 4px solid var(--line); color: var(--muted); }
+.markdown-body table { border-collapse: collapse; }
+.markdown-body th, .markdown-body td { padding: 5px 12px; border: 1px solid var(--line); }
+.markdown-body th { background: var(--bar); }
+.markdown-body hr { border: none; border-top: 1px solid var(--line); }
+.markdown-body img { max-width: 100%; }
+.markdown-body .inert-link { color: var(--accent); text-decoration: underline; cursor: default; }
+.markdown-body .image-placeholder { padding: 0.1em 0.5em; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 0.9em; }
+.markdown-body .notice { color: var(--muted); }
 #editor .cm-editor { height: 100%; }
 
 .find-bar { display: flex; align-items: center; gap: 4px; }

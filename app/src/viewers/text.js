@@ -26,6 +26,7 @@ import { tags as t } from "@lezer/highlight";
 import { connect, cspNonce, el, post } from "./common.js";
 import { ENCODING_LABELS, EOL_LABELS, decode, encode } from "./encoding.js";
 import { createLargeFind } from "./large-find.js";
+import { setupMarkdown } from "./markdown.js";
 import { canValidate, validate } from "./validate.js";
 
 const LANGUAGES = {
@@ -89,6 +90,7 @@ const state = {
   language: "Plain text",
   wrap: false,
   dirty: false,
+  markdown: null, // preview controller, Markdown files only
   largeFind: null, // replaces CodeMirror's search for large read-only files
   hooks: [], // called with the editor after every document change (Markdown preview)
 };
@@ -198,10 +200,15 @@ const handlers = {
     const text = decode(new Uint8Array(message.bytes), state.meta);
     buildEditor(text);
     renderStatus();
-    for (const setup of pendingSetups) setup(state, ui);
+    if (state.meta.mode === "markdown") state.markdown = setupMarkdown(state, ui);
     post({
       type: "loaded",
-      info: { lines: state.view.state.doc.lines, language: state.language, readOnly: state.meta.readOnly },
+      info: {
+        lines: state.view.state.doc.lines,
+        language: state.language,
+        readOnly: state.meta.readOnly,
+        preview: Boolean(state.markdown),
+      },
     });
     state.view.focus();
   },
@@ -223,12 +230,6 @@ const handlers = {
     else if (message.name === "focus") state.view?.focus();
   },
 };
-
-// Optional features (the Markdown preview) register here before `init`.
-const pendingSetups = [];
-export function onEditorReady(setup) {
-  pendingSetups.push(setup);
-}
 
 function buildPage() {
   ui.wrap = el("button", { class: "tool", type: "button", "aria-pressed": "false", title: "Wrap long lines", text: "Wrap", onclick: () => setWrap(!state.wrap) });
@@ -253,6 +254,7 @@ window.lsViewer = {
     return state.view.state.sliceDoc(range.from, range.to);
   },
   largeFind: () => state.largeFind,
+  markdown: () => state.markdown,
   setWrap,
   state: () => ({
     dirty: state.dirty,
