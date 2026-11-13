@@ -139,3 +139,31 @@ button { font: inherit; color: inherit; }
 }
 .find-input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 [hidden] { display: none !important; }
+
+/* ---- images ---- */
+#stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  background-color: var(--bg);
+  /* Checkerboard, so transparent areas are recognisable. */
+  background-image:
+    linear-gradient(45deg, var(--line) 25%, transparent 25%, transparent 75%, var(--line) 75%),
+    linear-gradient(45deg, var(--line) 25%, transparent 25%, transparent 75%, var(--line) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+  background-attachment: local;
+}
+#stage.pannable { cursor: grab; }
+#stage.dragging { cursor: grabbing; user-select: none; }
+#sizer { position: relative; }
+#image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}

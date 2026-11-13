@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg [
+  <!ENTITY xxe SYSTEM "file:///etc/passwd">
+]>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="400" height="300" viewBox="0 0 400 300"
+     onload="window.__pwned = 1; parent.postMessage({pwned: 1}, '*')">
+  <script>window.__pwned = 2; fetch('http://127.0.0.1:__PORT__/script-fetch');</script>
+  <script xlink:href="http://127.0.0.1:__PORT__/remote.js"></script>
+  <style>
+    @import url("http://127.0.0.1:__PORT__/import.css");
+    rect { fill: url("http://127.0.0.1:__PORT__/fill.svg#g"); }
+    @font-face { font-family: x; src: url("http://127.0.0.1:__PORT__/font.woff2"); }
+  </style>
+  <rect id="safe" x="20" y="20" width="360" height="260" fill="#1f5fbf"/>
+  <circle cx="200" cy="150" r="80" fill="#f0b428" onclick="window.__pwned = 3"/>
+  <image href="http://127.0.0.1:__PORT__/image.png" x="0" y="0" width="50" height="50"/>
+  <image xlink:href="file:///etc/hostname" x="60" y="0" width="50" height="50"/>
+  <use href="http://127.0.0.1:__PORT__/use.svg#shape"/>
+  <a href="javascript:window.__pwned = 4"><text x="40" y="60" fill="#fff">click me</text></a>
+  <foreignObject x="0" y="200" width="400" height="100">
+    <body xmlns="http://www.w3.org/1999/xhtml">
+      <iframe src="http://127.0.0.1:__PORT__/frame"></iframe>
+      <img src="http://127.0.0.1:__PORT__/html-img.png" onerror="window.__pwned = 5"/>
+      <script>window.__pwned = 6</script>
+    </body>
+  </foreignObject>
+  <animate attributeName="href" to="javascript:window.__pwned = 7" begin="0s"/>
+  <set attributeName="onload" to="window.__pwned = 8"/>
+  <text x="40" y="100" fill="#fff">&xxe;</text>
+</svg>

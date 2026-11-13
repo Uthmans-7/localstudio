@@ -27,9 +27,9 @@ you deliberately delete a chart, the same warning appears — that is expected.
 
 - **`.xlsb`** opens **view-only** (engine policy). Use *Save As* to convert to
   `.xlsx`.
-- **CSV / TSV / TXT** open read-only with the engine's Text Import dialog and
-  an *Edit* button; the engine asks to confirm that the format cannot store
-  formatting before it lets you edit. Saving writes plain CSV/TXT.
+- **CSV / TSV** open read-only with the engine's Text Import dialog and an
+  *Edit* button; the engine asks to confirm that the format cannot store
+  formatting before it lets you edit. Saving writes plain CSV.
 - **Legacy `.doc` / `.xls` / `.ppt`** open, edit and save in place. The
   post-save check cannot inspect binary formats, so there is **no loss
   report** for them (a backup is still kept). One sample (`pictures.ppt`)
@@ -45,6 +45,52 @@ you deliberately delete a chart, the same warning appears — that is expected.
 - **Macros never run.** Macro-enabled files open with a notice; the macro code
   is preserved on save (see table).
 - Not supported: Visio, Publisher, Apple iWork, OneNote, e-mail formats.
+
+## Text, code and Markdown
+
+- **Size:** files over **20 MB open read-only**; over **5 MB** there is no
+  syntax highlighting and no syntax check on save; over **256 MB** they are
+  refused. Read-only files use a simpler find bar (plain text, optional
+  match case, no regular expressions, no replace). Toggling word wrap on a
+  100 MB file takes 1–2 seconds.
+- **Encodings:** UTF-8 (with or without BOM) and UTF-16 LE/BE are detected
+  and preserved. Anything else that is not valid UTF-8 is treated as
+  **Windows-1252**; a file in another legacy encoding (Shift-JIS, KOI8-R,
+  Windows-1256 Arabic…) will show wrong characters, though saving it
+  unchanged writes the same bytes back. UTF-32 is refused. If you type
+  characters Windows-1252 cannot hold, the file is saved as UTF-8 and the
+  app says so.
+- **Line endings:** the dominant style is kept. A file that **mixes** styles
+  is normalised to the dominant one on save (a warning is shown on open).
+- **Syntax checks** (JSON, YAML, XML, TOML) run only when saving and only
+  report the first few errors; INI, logs and plain text are not checked. XML
+  is checked for well-formedness, not against a schema or DTD. JSON with
+  comments (JSONC) is reported as invalid.
+- **Markdown preview:** raw HTML in the source is shown as text, not
+  rendered. Links are displayed but **never opened**. Only images embedded
+  as `data:` PNG/JPEG/GIF/WebP are shown; images referenced by file path or
+  web address appear as a labelled placeholder. No task-list checkboxes,
+  footnotes or maths. The preview is off above 2 MB.
+- Line-direction is detected per line; there is no manual RTL/LTR switch.
+- Editor preferences (wrap, layout) are not remembered between sessions:
+  the sandboxed frame has no storage.
+
+## Images
+
+- **View only.** Rotation and zoom affect the display, not the file.
+- Images over **120 megapixels**, files over 256 MB (SVG: 32 MB), and
+  **BigTIFF** are refused.
+- **TIFF** is decoded by UTIF.js: common compressions work (uncompressed,
+  LZW, Deflate, PackBits, CCITT Group 3/4, JPEG); unusual variants (JPEG
+  2000, some tiled/planar or 16-bit/float layouts) may fail or look wrong.
+  Embedded colour profiles are ignored. UTIF.js was last released in 2022.
+- **SVG** is rendered as a static picture: scripts, links, animations driven
+  by script, and anything it references externally (images, fonts,
+  stylesheets) do not load, so such a file can look incomplete.
+- A truncated PNG/JPEG/GIF is shown as far as it decodes, with a warning.
+- No colour management controls, EXIF display, or EXIF-based auto-rotation
+  beyond what the browser applies itself.
+- HEIC/HEIF, AVIF, BMP, ICO, PSD and camera RAW are not supported.
 
 ## Behaviour you might not expect
 
@@ -84,6 +130,13 @@ you deliberately delete a chart, the same warning appears — that is expected.
 - **Engine isolation relies on** bubblewrap (no network, no view of your home
   directory) plus Landlock per document. The engine's stronger chroot/mount
   namespace jails need privileges a desktop app does not have.
+- **The PDF frame is less isolated than the others.** pdf.js runs in a frame
+  that shares the shell page's origin, so script running inside it could
+  reach the shell's bridge through `window.parent` (open files by path, read
+  recent files). Exploiting that needs a bug in pdf.js that lets a PDF run
+  script in the viewer. The text, Markdown and image viewers do not have
+  this weakness: their frames are sandboxed with an opaque origin. Moving
+  pdf.js into the same kind of sandbox is the top open security item.
 - **Other local programs** running as you could talk to the app's loopback
   ports. Document access still requires an unguessable per-document token,
   and the file-access (WOPI) endpoint is a Unix socket readable only by you.

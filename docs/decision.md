@@ -114,3 +114,52 @@ engine is the work item. Options, in order of preference:
   subscription.
 - LibreOffice-core CVEs appear regularly; the pinned engine version must be
   bumped (`scripts/fetch-engine.mjs` pins versions and SHA-256 hashes).
+
+## Built-in viewers: Markdown, text/code, images (added 2026-11-14)
+
+These types do not need an office engine. They are handled by small viewers
+that run in the UI, each in its own sandboxed frame.
+
+### How they are hosted
+
+| Decision | Reason |
+|---|---|
+| Each viewer is an `<iframe sandbox="allow-scripts">` served from the UI's loopback server | The frame gets an opaque origin: it cannot reach the shell page, the IPC bridge, cookies or storage. This is stricter than the pdf.js frame, which is same-origin with the shell (see `known-limitations.md`). |
+| The shell reads the file and hands the bytes to the frame with `postMessage` | The frame needs no network access at all, so its CSP is `default-src 'none'` plus its own script and style. No CORS exceptions. |
+| Saving goes shell → IPC → `LocalServer.commit()` | One save path for everything: changed-on-disk check, backup, atomic write, post-save verification. The engine's WOPI `PutFile` now calls the same function. |
+| Libraries are bundled with esbuild into two scripts | Fully offline, no runtime `node_modules`, and the build emits the licence text of every bundled package. |
+
+### Library choices
+
+| Need | Chosen | Considered | Why |
+|---|---|---|---|
+| Code/text editor | **CodeMirror 6** (MIT, 6.x, active) | Monaco 0.57 (MIT) | CodeMirror handles right-to-left and mixed-direction lines, which Urdu/Arabic text needs; Monaco does not support RTL. CodeMirror is ~0.8 MB bundled against Monaco's ~99 MB package, needs no web workers (which a sandboxed opaque-origin frame cannot load from a URL), and only renders the visible lines, so a 100 MB file stays responsive. Monaco's advantage — IntelliSense-style language services — is not needed in a viewer/editor for config files. |
+| Markdown parser | **markdown-it 15** (MIT) | marked 18, micromark 4 | markdown-it is CommonMark-compliant with tables and strikethrough built in, can turn raw HTML off entirely (`html: false`), and refuses `javascript:`, `vbscript:`, `file:` and non-image `data:` links by default. marked passes raw HTML through and leaves sanitising to the caller. micromark is equally safe but needs extensions for tables. |
+| HTML sanitiser | **DOMPurify 3** (Apache-2.0/MPL-2.0) | relying on markdown-it alone | Defence in depth: the preview is built from a short allow-list of tags and attributes even though the parser already emits no raw HTML. The frame's CSP and sandbox are a third layer. |
+| YAML check | **yaml 2** (ISC) | js-yaml 5 | YAML 1.2, precise line/column error messages, multi-document files. |
+| TOML check | **smol-toml 1** (BSD-3-Clause) | @iarna/toml, toml | TOML 1.0 compliant and maintained; the others are unmaintained or pre-1.0. |
+| JSON / XML check | built-in `JSON.parse` / `DOMParser` | — | No dependency. `DOMParser` neither runs scripts nor fetches external entities. |
+| TIFF decoder | **UTIF.js 3.1** (MIT) | tiff (image-js) 7, geotiff 3 | UTIF decodes the compressions real-world TIFFs use, including CCITT Group 3/4 (scans and faxes), LZW, Deflate, PackBits and JPEG; `tiff` lacks CCITT and JPEG, `geotiff` is aimed at geospatial rasters and is 40× larger. **Trade-off:** UTIF's last release was in 2022. It is pure JavaScript (memory-safe), runs in the sandboxed frame, and page dimensions are capped before decoding, which bounds the risk. |
+| PNG/JPEG/GIF/WebP/SVG | the browser's own decoders via `<img>` | canvas/WASM decoders, an SVG sanitiser | Nothing to bundle. For SVG, `<img>` is the safest route available: in image context the browser runs no scripts or event handlers and loads no external resources, so there is nothing to sanitise and nothing a sanitiser could miss. |
+
+### Where `.txt` goes
+
+`.txt` moved from the office engine to the text editor. In the engine a text
+file opened read-only behind an import dialog and an edit confirmation, was
+laid out as a word-processor page, and was re-encoded on save. The editor
+opens it instantly, keeps encoding, byte-order mark and line endings exactly,
+handles very large files, and works even when the engine is unavailable.
+`.csv` stays with the engine because there it is a spreadsheet.
+
+### Large text files
+
+Measured on a 100 MB, 953,190-line log: opens in about 1.2 s, about 36 lines
+exist in the page at any time, scrolling to any position takes about 30 ms,
+and the app uses about 570 MB. CodeMirror's own search needed 8.6 s to reach
+a distant match and froze the viewer while doing so, so files that open
+read-only get a separate find bar that scans line by line in 24 ms slices:
+a whole-file search takes 0.3–0.5 s with no pause longer than about 30 ms.
+
+Thresholds (in `app/src/main/inspect.js`): syntax highlighting and
+save-time validation up to 5 MB; editing up to 20 MB; read-only up to
+256 MB; larger files are refused.

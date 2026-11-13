@@ -343,6 +343,7 @@ function failTab(tab, message) {
 
 function save(tab) {
   if (tab.kind === "text") return saveText(tab);
+  if (tab.kind === "image") return Promise.resolve({ ok: false, error: "Images are view-only." });
   if (tab.kind === "pdf") {
     const viewer = tab.frame.contentWindow?.PDFViewerApplication;
     if (viewer) viewer.downloadOrSave();

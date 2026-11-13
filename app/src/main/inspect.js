@@ -595,6 +595,14 @@ function inspectImage(buf, ext) {
         );
       }
     }
+    const tail = buf.subarray(Math.max(0, buf.length - 4096));
+    const complete =
+      (raster.format === "png" && tail.includes("IEND")) ||
+      (raster.format === "jpg" && tail.includes(Buffer.from([0xff, 0xd9]))) ||
+      (raster.format === "gif" && tail.includes(0x3b)) ||
+      raster.format === "webp" ||
+      raster.format === "tif";
+    if (!complete) warnings.push("This image appears to be incomplete (the end of the file is missing); only part of it may be shown.");
     if (!same(raster.format, ext)) {
       warnings.push(`The file extension is .${ext} but the content is ${raster.format.toUpperCase()}; showing it as ${raster.format.toUpperCase()}.`);
       ext = raster.format;

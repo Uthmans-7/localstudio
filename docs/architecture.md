@@ -12,7 +12,9 @@
 │   shell page  http://127.0.0.1:<ui>/app/index.html                │
 │     tabs · home/recents · save / save as / export                 │
 │     ├─ <iframe> office editor   http://127.0.0.1:<engine>/…       │
-│     └─ <iframe> pdf.js viewer   http://127.0.0.1:<ui>/pdfjs/…     │
+│     ├─ <iframe> pdf.js viewer   http://127.0.0.1:<ui>/pdfjs/…     │
+│     └─ <iframe sandbox> text / Markdown / image viewer            │
+│          http://127.0.0.1:<ui>/viewers/…  (opaque origin)         │
 └────────────┬──────────────────────────────────┬───────────────────┘
              │ cool.sock (Unix)                 │ wopi.sock (Unix)
 ┌────────────┴──────── bubblewrap sandbox ──────┴───────────────────┐
@@ -36,6 +38,9 @@
 | `app/src/main/server.js` | `uiServer`: static shell UI, pdf.js, token-protected PDF bytes. `wopiServer`: CheckFileInfo / GetFile / PutFile / PutRelativeFile; backups, atomic writes, post-save verification |
 | `app/src/main/inspect.js` | Pre-flight validation (magic numbers, ZIP directory limits, traversal names, zip-bomb ratios, DTD/entity scan) and feature fingerprints; pure functions, no Electron |
 | `app/src/main/inspector.js`, `worker.js` | Run `inspect.js` on a worker thread with a timeout and memory cap |
+| `app/src/viewers/` | Sources of the built-in viewers, bundled by esbuild: `text.js` (CodeMirror editor), `markdown.js` (preview), `large-find.js`, `validate.js`, `encoding.js`, `image.js`, `common.js` (messaging) |
+| `app/src/renderer/viewers/` | Viewer pages and stylesheet; `dist/` holds the built bundles and their licence texts |
+| `app/scripts/build-viewers.mjs` | Bundles the viewers and collects third-party licence texts |
 | `app/src/preload/preload.js` | The only bridge to the shell page: a dozen explicit IPC calls |
 | `app/src/renderer/` | Shell UI (`index.html`, `app.js`, `styles.css`), licences page |
 | `app/scripts/fetch-engine.mjs` | Downloads the engine `.deb`s and pdf.js, verifies SHA-256 against `engine.lock.json`, unpacks without root |
@@ -52,6 +57,14 @@ tokenised `/pdf/<id>` URL. Office: iframe to the editor with
 `WOPISrc=http://127.0.0.1:9981/wopi/files/<id>`; the engine fetches the bytes
 from the WOPI host through the relay. The engine never learns the path.
 
+**Open (text, Markdown, image).** The worker additionally detects encoding,
+byte-order mark and line endings (text) or reads format and dimensions from
+the header (images). The shell creates a sandboxed frame for the viewer
+page; when the page says it is ready, the shell fetches the bytes from its
+own origin (`/file/<id>?t=<token>`) and transfers them into the frame with
+`postMessage`. The viewer never has a URL for the file and never touches the
+network. No office engine is involved.
+
 **Edit.** Entirely inside the editor iframe: the kit process holds the
 document and renders tiles; the browser paints them and sends input over a
 WebSocket (through the TCP⇄socket proxy). The shell listens to the editor's
@@ -64,6 +77,15 @@ backups folder (once per session per file), (4) writes atomically (temp file,
 fsync, rename), (5) fingerprints the new bytes on the worker and sends
 `file-saved` with any feature classes that shrank. The shell shows a toast or
 a warning banner with a link to the backup.
+
+**Save (text, Markdown).** Shell asks the frame for its content → frame
+returns bytes in the file's original encoding and line endings, plus any
+syntax problems → shell asks the user if there are problems → IPC
+`save-file` → `LocalServer.saveBytes()` → the same `commit()` used above:
+refuse if the file's modification time differs from when it was read (the
+shell then asks, and may retry with `force`), back up, write atomically,
+verify. Verification for text re-inspects the written bytes and reports a
+changed encoding or line-ending style.
 
 **Save As / Export PDF.** Main shows the save dialog and records the target
 on the file entry → shell posts `Action_SaveAs` with the new file name → the
@@ -82,7 +104,9 @@ it and the shell reloads office tabs. PDFs do not depend on the engine.
 |---|---|
 | Untrusted file → engine | Pre-flight validation in a worker thread; engine in bubblewrap with no network and no home directory; Landlock per document; macros disabled |
 | Engine → user files | Only via WOPI on a `0600` Unix socket, only registered files, token checked in constant time |
-| Editor/pdf.js frame → app | Frames get no preload API; IPC handlers accept calls only from the shell's main frame |
+| Text / Markdown / image frame → app | `sandbox="allow-scripts"` and a `sandbox` CSP directive give the frame an opaque origin: no access to the shell page, the bridge, or storage. CSP `default-src 'none'`: no network, no inline script, no eval, no frames, no forms. Messages are matched to the frame by window identity |
+| Office editor frame → app | Different origin from the shell; no preload API |
+| pdf.js frame → app | No preload API of its own, **but it shares the shell's origin and can reach the bridge through `window.parent`** — weaker than the others; see `known-limitations.md` |
 | App → network | `webRequest` cancels every request that is not to the two loopback origins; popups and foreign navigations denied; CSP on the shell page |
 | Engine supply chain | Versions and SHA-256 hashes pinned in `app/engine.lock.json` |
 
@@ -104,6 +128,12 @@ writable directory).
 - **Why `security.capabilities=false`.** Inside an unprivileged sandbox the
   engine's preferred jail mechanisms cannot work; asking for Landlock
   directly avoids a ~20 s stall on the second document after start.
+- **Why the viewers get bytes instead of a URL.** A frame with no network
+  permission at all is easier to reason about than one allowed to fetch
+  "just its file", and it removes any need for cross-origin exceptions.
+- **Why one `commit()`.** Every write to a user's file — from the engine or
+  from a built-in editor — passes through the same four steps, so the save
+  guarantees cannot drift apart.
 - **Why the engine is unmodified.** All integration uses public surfaces
   (WOPI, the postMessage API, command-line configuration), so upgrading is a
   change to `engine.lock.json`.

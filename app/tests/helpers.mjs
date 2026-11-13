@@ -180,7 +180,21 @@ export function keep(sub, filePath, name = path.basename(filePath)) {
 /** The Playwright frame of a tab's sandboxed viewer. */
 export async function viewerFrame(ctx, id) {
   const handle = await ctx.page.evaluateHandle((i) => window.lsTest.frameOf(i), id);
-  const frame = await handle.asElement().contentFrame();
+  const element = handle.asElement();
+  const frame = await element.contentFrame();
+  // A frame in a freshly started process needs a moment before the browser
+  // routes mouse input into it; wait until a pointer movement arrives.
+  const box = await element.boundingBox();
+  await frame.evaluate(() => {
+    if (window.__inputReady !== undefined) return;
+    window.__inputReady = false;
+    document.addEventListener("mousemove", () => (window.__inputReady = true), { capture: true, once: true });
+  });
+  for (let i = 0; box && i < 100; i++) {
+    await ctx.page.mouse.move(box.x + box.width / 2 + (i % 5), box.y + box.height / 2 + (i % 3));
+    if (await frame.evaluate(() => window.__inputReady)) break;
+    await ctx.page.waitForTimeout(50);
+  }
   await handle.dispose();
   return frame;
 }

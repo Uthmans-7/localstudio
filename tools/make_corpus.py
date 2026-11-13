@@ -55,6 +55,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GENERATED = ROOT / "test-files" / "generated"
 MALFORMED = ROOT / "test-files" / "malformed"
 TEXT = ROOT / "test-files" / "text"
+IMAGES = ROOT / "test-files" / "images"
 HOSTILE = Path(__file__).resolve().parent / "hostile"
 
 URDU = "یہ اردو زبان میں ایک آزمائشی جملہ ہے۔ دستاویز دائیں سے بائیں ہے۔"
@@ -731,6 +732,126 @@ def make_text_files(directory: Path, malformed: Path) -> None:
         (malformed / hostile.name).write_bytes(hostile.read_bytes())
 
 
+def _scene(size: tuple[int, int], colour: tuple[int, int, int]) -> Image.Image:
+    """Return a simple picture whose corners identify its orientation."""
+    img = Image.new("RGB", size, colour)
+    draw = ImageDraw.Draw(img)
+    width, height = size
+    draw.rectangle((0, 0, width // 8, height // 8), fill=(255, 0, 0))
+    draw.rectangle(
+        (width - width // 8, height - height // 8, width, height),
+        fill=(0, 0, 255),
+    )
+    draw.ellipse(
+        (width // 3, height // 3, 2 * width // 3, 2 * height // 3),
+        fill=(240, 180, 40),
+    )
+    return img
+
+
+def make_image_files(directory: Path, malformed: Path) -> None:
+    """Write sample images in every supported format, and broken ones."""
+    base = _scene((640, 400), (30, 90, 160))
+    base.save(directory / "photo.png")
+    base.save(directory / "photo.jpg", quality=90)
+    base.save(directory / "photo.webp", quality=90)
+    _scene((6000, 4000), (20, 110, 70)).save(directory / "wide.png")
+    Image.new("RGBA", (200, 200), (255, 0, 0, 96)).save(
+        directory / "transparent.png"
+    )
+    frames = [_scene((160, 120), c) for c in ((200, 0, 0), (0, 160, 0))]
+    frames[0].save(
+        directory / "animated.gif",
+        save_all=True,
+        append_images=frames[1:],
+        duration=300,
+        loop=0,
+    )
+    (directory / "vector.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" '
+        'viewBox="0 0 300 200">\n'
+        '  <rect width="300" height="200" fill="#1f5fbf"/>\n'
+        '  <circle cx="150" cy="100" r="60" fill="#f0b428"/>\n'
+        '  <text x="150" y="190" text-anchor="middle" fill="#fff">'
+        "SVG-MARKER</text>\n</svg>\n",
+        encoding="utf-8",
+    )
+    (directory / "no_size.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+        '<rect width="10" height="10" fill="green"/></svg>',
+        encoding="utf-8",
+    )
+
+    # Three pages with different sizes, colours and compressions; the last
+    # is a 1-bit CCITT Group 4 page, as produced by scanners and fax tools.
+    pages = [
+        Image.new("RGB", (300, 200), (255, 0, 0)),
+        Image.new("RGB", (200, 300), (0, 255, 0)),
+        Image.new("L", (240, 240), 255),
+    ]
+    ImageDraw.Draw(pages[2]).rectangle((0, 0, 119, 239), fill=0)
+    pages[0].save(directory / "page1.tif", compression="tiff_lzw")
+    pages[1].save(directory / "page2.tif", compression="tiff_adobe_deflate")
+    pages[2].convert("1").save(directory / "page3.tif", compression="group4")
+    pages[0].save(
+        directory / "multipage.tif",
+        save_all=True,
+        append_images=[pages[1], pages[2].convert("1")],
+        compression="tiff_lzw",
+    )
+    _scene((320, 240), (90, 40, 120)).save(
+        directory / "single.tiff", compression="raw"
+    )
+    # Extension says PNG, content is JPEG.
+    (directory / "jpeg_named.png").write_bytes(
+        (directory / "photo.jpg").read_bytes()
+    )
+
+    png = (directory / "photo.png").read_bytes()
+    jpg = (directory / "photo.jpg").read_bytes()
+    tif = (directory / "single.tiff").read_bytes()
+    (malformed / "truncated.png").write_bytes(png[: len(png) // 3])
+    (malformed / "corrupt.jpg").write_bytes(jpg[:600] + bytes(range(256)) * 8)
+    (malformed / "headerless.jpg").write_bytes(
+        b"\xff\xd8\xff\xe0" + b"\0" * 64
+    )
+    (malformed / "zero_size.gif").write_bytes(
+        b"GIF89a\x00\x00\x00\x00\x00\x00\x00;"
+    )
+    huge = bytearray(png[:33])
+    huge[16:24] = struct.pack(">II", 60000, 60000)
+    (malformed / "huge_dimensions.png").write_bytes(bytes(huge) + png[33:])
+    (malformed / "text_named.png").write_bytes(b"this is not an image\n")
+    (malformed / "zip_named.webp").write_bytes(
+        (GENERATED / "complex.docx").read_bytes()[:4096]
+    )
+    (malformed / "not_svg.svg").write_bytes(
+        b"<html><body><svg></svg><script>1</script></body></html>"
+    )
+    (malformed / "bigtiff.tif").write_bytes(
+        b"II\x2b\x00\x08\x00\x00\x00" + b"\0" * 32
+    )
+    (malformed / "bad_directory.tif").write_bytes(
+        b"II\x2a\x00\xff\xff\xff\x7f" + b"\0" * 32
+    )
+    # Valid header and directory, but the pixel data is cut off.
+    (malformed / "truncated.tif").write_bytes(tif[:8] + tif[-400:])
+    (malformed / "garbage.tif").write_bytes(
+        b"II\x2a\x00\x08\x00\x00\x00" + bytes(range(256)) * 4
+    )
+    laughs = "".join(
+        f'<!ENTITY a{i} "{("&a" + str(i - 1) + ";") * 10}">'
+        for i in range(1, 10)
+    )
+    (malformed / "entity_bomb.svg").write_text(
+        '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a0 "lol">'
+        + laughs
+        + ']><svg xmlns="http://www.w3.org/2000/svg" width="100" '
+        'height="100"><text y="20">&a9;</text></svg>',
+        encoding="utf-8",
+    )
+
+
 def main() -> None:
     """Generate every synthetic corpus file."""
     GENERATED.mkdir(parents=True, exist_ok=True)
@@ -751,7 +872,9 @@ def main() -> None:
     )
     TEXT.mkdir(parents=True, exist_ok=True)
     make_text_files(TEXT, MALFORMED)
-    for folder in (GENERATED, MALFORMED, TEXT):
+    IMAGES.mkdir(parents=True, exist_ok=True)
+    make_image_files(IMAGES, MALFORMED)
+    for folder in (GENERATED, MALFORMED, TEXT, IMAGES):
         for item in sorted(folder.iterdir()):
             print(
                 f"{item.relative_to(ROOT)}  {item.stat().st_size:>12,d} bytes"

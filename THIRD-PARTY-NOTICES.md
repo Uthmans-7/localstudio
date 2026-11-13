@@ -13,9 +13,21 @@ Document Foundation, Mozilla or Microsoft.
 | pdf.js | 6.5.438 | PDF viewer | Apache-2.0 | `app/vendor/pdfjs/LICENSE` (+ `web/*/LICENSE*` for bundled CMaps, fonts and WASM codecs) |
 | Electron (Chromium, Node.js) | 45.x | Application shell | MIT; Chromium and Node.js licences | `LICENSE.electron.txt`, `LICENSES.chromium.html` beside the executable |
 | fflate | 0.8.x | ZIP inspection | MIT | `app/node_modules/fflate/LICENSE` |
+| CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `style-mod`, `crelt`, `w3c-keyname`, `@marijn/find-cluster-break`) | 6.x | Text/code/Markdown editor | MIT | `app/src/renderer/viewers/dist/THIRD-PARTY-LICENSES.txt` |
+| markdown-it (with `linkify-it`, `mdurl`, `uc.micro`, `entities`, `punycode.js`) | 15.x | Markdown rendering | MIT (entities: BSD-2-Clause) | same file |
+| DOMPurify | 3.x | HTML sanitising of the Markdown preview | Apache-2.0 OR MPL-2.0 | same file |
+| yaml | 2.x | YAML syntax check | ISC | same file |
+| smol-toml | 1.x | TOML syntax check | BSD-3-Clause | same file |
+| UTIF.js (`utif`) with pako | 3.1 / 1.x | TIFF decoding | MIT (pako: MIT and Zlib) | same file |
 | bubblewrap (system package, not bundled) | — | Engine sandbox | LGPL-2.0+ | your distribution |
 
-Development and test tooling only (not shipped): Playwright (Apache-2.0),
+The viewer libraries are compiled into `app/src/renderer/viewers/dist/` by
+`npm run build:viewers`, which also writes
+`THIRD-PARTY-LICENSES.txt` there: the name, version and full licence text of
+every package that ended up in the bundles (40 at the time of writing). That
+file ships inside the application and is the authoritative list.
+
+Development and test tooling only (not shipped): esbuild (MIT), Playwright (Apache-2.0),
 electron-builder (MIT), python-docx (MIT), openpyxl (MIT), python-pptx (MIT),
 odfpy (Apache-2.0/GPL/LGPL), lxml (BSD), defusedxml (PSF), Pillow (HPND),
 pypdfium2 (Apache-2.0/BSD), oletools (BSD), pytest (MIT), ruff (MIT).
@@ -34,6 +46,10 @@ pypdfium2 (Apache-2.0/BSD), oletools (BSD), pytest (MIT), ruff (MIT).
   left exactly as shipped. LocalStudio does not present itself as either
   product. CODE is Collabora's unsupported development edition.
 - **Apache-2.0 (pdf.js).** Shipped unmodified with its `LICENSE`.
+- **MIT / ISC / BSD (viewer libraries).** Bundled unmodified (minified); their
+  copyright notices and licence texts are reproduced in
+  `THIRD-PARTY-LICENSES.txt` as those licences require. DOMPurify is used
+  under Apache-2.0.
 - **Font licences (OFL etc.).** Fonts are shipped unmodified inside the
   engine package under their original names.
 

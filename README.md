@@ -1,12 +1,18 @@
 # LocalStudio
 
-A desktop app that opens, edits and saves office documents and PDFs entirely
-on your own machine. No cloud, no uploads, no Microsoft Office.
+A desktop app that opens, edits and saves office documents, PDFs, text,
+Markdown and images entirely on your own machine. No cloud, no uploads, no
+Microsoft Office.
 
-- **Formats:** DOCX/DOC/RTF/ODT/TXT · XLSX/XLS/XLSB(view)/ODS/CSV ·
-  PPTX/PPT/ODP · PDF (view + annotate)
+- **Office:** DOCX/DOC/RTF/ODT · XLSX/XLS/XLSB(view)/ODS/CSV · PPTX/PPT/ODP
+- **PDF:** view + annotate
+- **Text and code:** TXT, LOG, JSON, YAML, XML, TOML, INI — highlighting,
+  search, syntax check on save, encoding and line endings preserved
+- **Markdown:** editor with live, sanitised preview
+- **Images (view only):** PNG, JPEG, WebP, GIF, SVG, TIFF (multi-page)
 - **Engine:** LibreOffice core via Collabora Online (CODE 26.04), unmodified,
-  running locally in a network-less sandbox · PDFs via pdf.js
+  running locally in a network-less sandbox · PDFs via pdf.js · text,
+  Markdown and images via small built-in viewers that need no engine
 - **Safety:** files are validated before the engine sees them; every save
   keeps a backup and checks the saved file for dropped content
 - **Platform:** Linux x86-64 (Windows is future work, see `docs/decision.md`)
@@ -25,9 +31,9 @@ Read `docs/known-limitations.md` before trusting it with important files.
 
 ```bash
 cd app
-npm install             # Electron, Playwright, electron-builder
+npm install             # Electron, Playwright, electron-builder, viewer libraries
 npm run fetch-engine    # downloads + verifies the engine (286 MB) and pdf.js
-npm start               # or: npm start -- /path/to/file.docx
+npm start               # builds the viewers, then starts; or: npm start -- /path/to/file.docx
 ```
 
 After `fetch-engine` the app never needs the network again.
@@ -46,14 +52,21 @@ does not need this.
 - After a save, a toast says "content check passed", or a yellow banner lists
   what the saved file has less of than the original, with a link to the
   backup. Backups: *Help → Open Backups Folder*.
-- CSV/TXT open read-only; press the editor's *Edit* button to change them.
+- CSV opens read-only; press the editor's *Edit* button to change it.
+- **Text and code:** *Wrap* and *Find* (`Ctrl+F`) are in the editor's own
+  toolbar. Saving a JSON/YAML/XML/TOML file with a syntax error asks first
+  and lets you save anyway. Files over 20 MB open read-only.
+- **Markdown:** switch between *Editor*, *Split* and *Preview*. Links in the
+  preview are shown but never opened.
+- **Images:** `+` `-` zoom, `0` fit, `1` actual size, `R` rotate, drag to
+  pan, `Ctrl`+wheel to zoom, `Page Up/Down` for TIFF pages.
 
 ## Test
 
 ```bash
 uv sync                               # Python tooling
 uv run python tools/make_corpus.py    # regenerates large + hostile files
-cd app && npm test                    # 125 end-to-end tests in the real app
+cd app && npm test                    # 201 end-to-end tests in the real app
 cd .. && uv run pytest                # verifies the files the app saved
 ```
 
@@ -95,9 +108,11 @@ security advisories are published.
 
 ```
 app/            Electron app (src/, scripts/, tests/, engine.lock.json)
+                src/viewers/ is bundled into src/renderer/viewers/dist/
 tools/          Python: corpus generator, fingerprinting, benchmark harness
 tests/          pytest: tooling + verification of files saved by the app
-test-files/     corpus: real/ (MS Office samples), generated/, malformed/
+test-files/     corpus: real/ (MS Office samples), generated/, text/, images/,
+                malformed/
 docs/           research.md, decision.md, benchmarks.md, architecture.md,
                 known-limitations.md
 THIRD-PARTY-NOTICES.md
