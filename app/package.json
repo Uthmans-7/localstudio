@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-markdown": "^6.5.2",
     "@codemirror/lang-xml": "^6.1.0",
@@ -216,6 +217,16 @@
           "ext": "tiff",
           "name": "TIFF image",
           "mimeType": "image/tiff"
+        },
+        {
+          "ext": "html",
+          "name": "HTML document",
+          "mimeType": "text/html"
+        },
+        {
+          "ext": "htm",
+          "name": "HTML document",
+          "mimeType": "text/html"
         }
       ]
     },

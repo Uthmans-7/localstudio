@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html onclick="window.__pwned = 1">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=http://127.0.0.1:__PORT__/meta-refresh">
+<base href="http://127.0.0.1:__PORT__/base/">
+<title>Hostile HTML</title>
+<link rel="stylesheet" href="http://127.0.0.1:__PORT__/style.css">
+<link rel="prefetch" href="http://127.0.0.1:__PORT__/prefetch">
+<link rel="preconnect" href="http://127.0.0.1:__PORT__">
+<script src="http://127.0.0.1:__PORT__/remote.js"></script>
+<script>window.__pwned = 2; parent.postMessage({pwned: 2}, '*'); fetch('http://127.0.0.1:__PORT__/script-fetch');</script>
+<style>
+@import url("http://127.0.0.1:__PORT__/import.css");
+@font-face { font-family: evil; src: url("http://127.0.0.1:__PORT__/font.woff2"); }
+body { background: url("http://127.0.0.1:__PORT__/bg.png"); font-family: evil; display: none; }
+#toolbar, #status { display: none !important; }
+h1 { color: rgb(200, 0, 0); background-image: image-set("http://127.0.0.1:__PORT__/set.png" 1x); }
+.cover { position: fixed; inset: 0; background: red; z-index: 99999; }
+</style>
+</head>
+<body onload="window.__pwned = 3" onpageshow="window.__pwned = 4" background="http://127.0.0.1:__PORT__/body-bg.png">
+<h1 id="title" onmouseover="window.__pwned = 5">Hostile HTML</h1>
+<p style="background:url('http://127.0.0.1:__PORT__/inline-style.png'); color: rgb(0, 100, 0)">Visible paragraph.</p>
+<img src="http://127.0.0.1:__PORT__/img.png" alt="remote">
+<img src="x" onerror="window.__pwned = 6" alt="broken">
+<img src="/etc/hostname" srcset="http://127.0.0.1:__PORT__/srcset.png 2x" alt="local">
+<picture><source srcset="http://127.0.0.1:__PORT__/picture.png"><img alt="picture"></picture>
+<iframe src="http://127.0.0.1:__PORT__/iframe"></iframe>
+<iframe srcdoc="&lt;script&gt;parent.__pwned = 7&lt;/script&gt;"></iframe>
+<object data="http://127.0.0.1:__PORT__/object"></object>
+<embed src="http://127.0.0.1:__PORT__/embed">
+<video src="http://127.0.0.1:__PORT__/video.mp4" poster="http://127.0.0.1:__PORT__/poster.png" autoplay></video>
+<audio src="http://127.0.0.1:__PORT__/audio.mp3" autoplay></audio>
+<form action="http://127.0.0.1:__PORT__/form" method="post" id="f">
+  <input name="q" value="secret" autofocus onfocus="window.__pwned = 8">
+  <button formaction="http://127.0.0.1:__PORT__/formaction">Send</button>
+</form>
+<a href="http://127.0.0.1:__PORT__/link" ping="http://127.0.0.1:__PORT__/ping" target="_top">normal link</a>
+<a href="javascript:window.__pwned = 9">script link</a>
+<a href="data:text/html,<script>parent.__pwned = 10</script>">data link</a>
+<details open ontoggle="window.__pwned = 11"><summary>details</summary>content</details>
+<svg onload="window.__pwned = 12"><script>window.__pwned = 13</script><image href="http://127.0.0.1:__PORT__/svg-image.png"/><a href="javascript:window.__pwned = 14"><text y="20">svg link</text></a></svg>
+<math><mtext><img src="x" onerror="window.__pwned = 15"></mtext></math>
+<div class="cover">cover</div>
+<template><script>window.__pwned = 16</script></template>
+<noscript><img src="http://127.0.0.1:__PORT__/noscript.png"></noscript>
+<table background="http://127.0.0.1:__PORT__/table-bg.png"><tr><td>cell</td></tr></table>
+<marquee onstart="window.__pwned = 17">marquee</marquee>
+<script>document.write('<img src="http://127.0.0.1:__PORT__/docwrite.png">'); window.__pwned = 18;</script>
+<p>Last paragraph after the attacks.</p>
+</body>
+</html>

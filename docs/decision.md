@@ -228,3 +228,20 @@ Concretely:
 The rule for any addition: the frame may *ask* the shell for a specific
 thing and receive bytes; it never gets a path, a general file API, network
 access, or the bridge.
+
+## HTML viewing (2026-11-14)
+
+`.html`/`.htm` open in the text editor with the same Editor / Split /
+Preview layout as Markdown. Differences from the Markdown preview:
+
+- The source is parsed **only by DOMPurify** (HTML profile, with forms,
+  media, frames, plug-ins, `link`/`meta`/`base` and templates forbidden),
+  never inserted into the page as markup.
+- The result is placed in a **shadow root**, so the page's own `<style>`
+  rules and inline styles can apply for fidelity but cannot reach the
+  viewer's toolbar, and a `position: fixed` overlay cannot cover it.
+- CSS is cleaned of `@import`, non-embedded `url()`, `image-set()` and
+  font `src()`. Kept `<style>` elements are re-inserted with the page's CSP
+  nonce; the HTML viewer page alone allows inline style *attributes*.
+- Rendering HTML in the office engine or a real browser view was rejected:
+  both would execute or fetch things the user did not ask for.

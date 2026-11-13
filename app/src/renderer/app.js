@@ -41,6 +41,7 @@ function kindOf(name) {
   if (["pptx", "pptm", "potx", "potm", "ppsx", "ppsm", "ppt", "pps", "pot", "odp", "otp", "fodp"].includes(ext)) return ["slides", "P"];
   if (ext === "pdf") return ["pdf", "P"];
   if (["md", "markdown"].includes(ext)) return ["text", "M"];
+  if (["html", "htm"].includes(ext)) return ["text", "H"];
   if (["txt", "log", "json", "yaml", "yml", "xml", "toml", "ini"].includes(ext)) return ["text", "T"];
   if (["png", "jpg", "jpeg", "gif", "webp", "svg", "tif", "tiff"].includes(ext)) return ["image", "I"];
   return ["other", "?"];

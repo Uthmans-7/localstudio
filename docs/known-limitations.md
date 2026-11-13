@@ -77,6 +77,15 @@ you deliberately delete a chart, the same warning appears — that is expected.
   as `data:` PNG/JPEG/GIF/WebP are shown; images referenced by file path or
   web address appear as a labelled placeholder. No task-list checkboxes,
   footnotes or maths. The preview is off above 2 MB.
+- **HTML preview** is a sanitised rendering, not a browser: scripts,
+  frames, forms and form controls, audio/video, and plug-in content are
+  removed; links are shown but never opened; images appear only if embedded
+  as `data:` PNG/JPEG/GIF/WebP; stylesheets and fonts referenced by address
+  are not loaded, and `@import`/`url()` in the page's own CSS are stripped.
+  Pages that depend on JavaScript or external CSS will look bare. The
+  **source is saved exactly as typed** — sanitising applies to the preview
+  only. The app opens HTML as text here; it is not sent to the office
+  engine unless you use Convert.
 - Line-direction is detected per line; there is no manual RTL/LTR switch.
 - Editor preferences (wrap, layout) are not remembered between sessions:
   the sandboxed frame has no storage.

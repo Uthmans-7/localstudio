@@ -4,6 +4,7 @@
 // to save. Encoding, byte-order mark and line endings are taken from the
 // pre-flight check and reproduced exactly on save.
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { html } from "@codemirror/lang-html";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
 import { xml } from "@codemirror/lang-xml";
@@ -26,7 +27,7 @@ import { tags as t } from "@lezer/highlight";
 import { connect, cspNonce, el, post } from "./common.js";
 import { ENCODING_LABELS, EOL_LABELS, decode, encode } from "./encoding.js";
 import { createLargeFind } from "./large-find.js";
-import { setupMarkdown } from "./markdown.js";
+import { setupPreview } from "./preview.js";
 import { canValidate, validate } from "./validate.js";
 
 const LANGUAGES = {
@@ -36,6 +37,8 @@ const LANGUAGES = {
   yml: ["YAML", () => yaml()],
   md: ["Markdown", () => markdown()],
   markdown: ["Markdown", () => markdown()],
+  html: ["HTML", () => html()],
+  htm: ["HTML", () => html()],
   toml: ["TOML", () => StreamLanguage.define(toml)],
   ini: ["INI", () => StreamLanguage.define(properties)],
   log: ["Log", null],
@@ -90,7 +93,7 @@ const state = {
   language: "Plain text",
   wrap: false,
   dirty: false,
-  markdown: null, // preview controller, Markdown files only
+  markdown: null, // preview controller, Markdown and HTML files only
   largeFind: null, // replaces CodeMirror's search for large read-only files
   hooks: [], // called with the editor after every document change (Markdown preview)
 };
@@ -125,7 +128,7 @@ function buildEditor(text) {
   const { meta, ext } = state;
   const [label, language] = LANGUAGES[ext] || LANGUAGES.txt;
   state.language = label;
-  state.wrap = !meta.readOnly && ["txt", "md", "markdown"].includes(ext);
+  state.wrap = !meta.readOnly && ["txt", "md", "markdown", "html", "htm"].includes(ext);
 
   const extensions = [
     lineNumbers(),
@@ -200,7 +203,7 @@ const handlers = {
     const text = decode(new Uint8Array(message.bytes), state.meta);
     buildEditor(text);
     renderStatus();
-    if (state.meta.mode === "markdown") state.markdown = setupMarkdown(state, ui);
+    if (state.meta.mode !== "text") state.markdown = setupPreview(state, ui, state.meta.mode);
     post({
       type: "loaded",
       info: {
@@ -255,6 +258,7 @@ window.lsViewer = {
   },
   largeFind: () => state.largeFind,
   markdown: () => state.markdown,
+  preview: () => state.markdown,
   setWrap,
   state: () => ({
     dirty: state.dirty,

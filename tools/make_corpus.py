@@ -644,6 +644,34 @@ def make_minimal_pdf(path: Path) -> None:
     path.write_bytes(out.getvalue())
 
 
+PNG_1X1 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGA"
+    "hKmMIQAAAABJRU5ErkJggg=="
+)
+HTML_PAGE = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample page</title>
+<style>
+  h1 {{ color: rgb(31, 95, 191); }}
+  .note {{ border: 1px solid #999; padding: 8px; }}
+</style>
+</head>
+<body>
+<h1 id="top">Sample page</h1>
+<p class="note">A paragraph with <b>bold</b>, <i>italic</i> and a
+<a href="https://example.com/page">link</a>.</p>
+<p dir="rtl" style="color: rgb(0, 120, 60)">{URDU}</p>
+<table border="1"><tr><th>Name</th><th>Qty</th></tr>
+<tr><td>Pens</td><td>10</td></tr></table>
+<ul><li>first</li><li>second</li></ul>
+<img alt="dot" src="data:image/png;base64,{PNG_1X1}">
+</body>
+</html>
+"""
+
+
 def make_text_files(directory: Path, malformed: Path) -> None:
     """Write text, code and Markdown files in assorted encodings.
 
@@ -694,6 +722,11 @@ def make_text_files(directory: Path, malformed: Path) -> None:
     }
     for name, content in samples.items():
         (directory / name).write_bytes(content.encode("utf-8"))
+    (directory / "page.html").write_bytes(HTML_PAGE.encode("utf-8"))
+    (directory / "legacy.htm").write_bytes(
+        b"<html><body>\r\n<h2>Old page</h2>\r\n"
+        b"<p>Caf\xe9</p>\r\n</body></html>\r\n"
+    )
 
     crlf = samples["sample.json"].replace("\n", "\r\n")
     (directory / "crlf.json").write_bytes(crlf.encode("utf-8"))

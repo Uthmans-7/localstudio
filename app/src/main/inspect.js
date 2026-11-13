@@ -40,7 +40,7 @@ const FAMILIES = {
   text: ["csv", "tsv", "rtf", "fodt", "fods", "fodp"],
   pdf: ["pdf"],
   // Opened by the built-in viewers, never by the office engine.
-  code: ["txt", "log", "json", "yaml", "yml", "xml", "toml", "ini", "md", "markdown"],
+  code: ["txt", "log", "json", "yaml", "yml", "xml", "toml", "ini", "md", "markdown", "html", "htm"],
   image: ["png", "jpg", "jpeg", "gif", "webp", "svg", "tif", "tiff"],
 };
 const ODF_MIME = {
@@ -482,7 +482,7 @@ function inspectText(buf, ext) {
     warnings,
     fingerprint: null,
     meta: {
-      mode: ext === "md" || ext === "markdown" ? "markdown" : "text",
+      mode: ext === "md" || ext === "markdown" ? "markdown" : ext === "html" || ext === "htm" ? "html" : "text",
       encoding,
       bom: bom > 0,
       eol,

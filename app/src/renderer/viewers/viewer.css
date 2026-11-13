@@ -103,7 +103,9 @@ button { font: inherit; color: inherit; }
 /* ---- text / Markdown ---- */
 #panes { flex: 1; min-height: 0; display: flex; }
 #editor { flex: 1 1 0; min-width: 0; height: 100%; }
-#preview { flex: 1 1 0; min-width: 0; height: 100%; overflow: auto; padding: 18px 28px 40px; border-left: 1px solid var(--line); }
+#preview { flex: 1 1 0; min-width: 0; height: 100%; overflow: auto; border-left: 1px solid var(--line); }
+#preview.markdown-body { padding: 18px 28px 40px; }
+#preview.html-body { background: #fff; }
 .view-editor #preview, .view-preview #editor { display: none; }
 .view-preview #preview { border-left: none; }
 .markdown-body { font: 15px/1.6 system-ui, "Segoe UI", "Noto Sans", "Noto Naskh Arabic", "Noto Nastaliq Urdu", sans-serif; overflow-wrap: anywhere; }

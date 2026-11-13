@@ -191,7 +191,8 @@ class LocalServer {
 
   /** URL of a built-in viewer page (text/Markdown editor or image viewer). */
   viewerUrl(entry) {
-    return `${this.origin}/viewers/${entry.kind === "image" ? "image" : "text"}.html`;
+    const page = entry.kind === "image" ? "image" : entry.meta?.mode === "html" ? "html" : "text";
+    return `${this.origin}/viewers/${page}.html`;
   }
 
   /** Token-protected URL the shell uses to read the file's bytes. */
@@ -283,6 +284,10 @@ class LocalServer {
         data = Buffer.from(data.toString("utf8").replaceAll("__CSP_NONCE__", nonce));
         headers["Content-Length"] = data.length;
         headers["Content-Security-Policy"] = headers["Content-Security-Policy"].replace("NONCE", nonce);
+        // The HTML preview keeps a document's inline style attributes (its
+        // <style> elements are re-inserted with the nonce). CSS can load
+        // nothing here: there is no network permission to load it with.
+        if (target.endsWith("html.html")) headers["Content-Security-Policy"] += "; style-src-attr 'unsafe-inline'";
       } else {
         headers["Content-Security-Policy"] = "default-src 'none'";
       }
