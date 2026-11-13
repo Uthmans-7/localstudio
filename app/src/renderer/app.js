@@ -47,7 +47,7 @@ function kindOf(name) {
 }
 
 /** Tabs whose content the user can change and must be asked about before closing. */
-const editable = (tab) => tab.kind === "office" || (tab.kind === "text" && !tab.meta?.readOnly);
+const editable = (tab) => tab.kind === "office" || tab.kind === "pdf" || (tab.kind === "text" && !tab.meta?.readOnly);
 
 const activeTab = () => state.tabs.find((t) => t.id === state.activeId) || null;
 const tabById = (id) => state.tabs.find((t) => t.id === id) || null;
@@ -101,9 +101,9 @@ function renderChrome() {
   }
   const tab = activeTab();
   const office = tab?.kind === "office" && tab.loaded && !tab.failed;
-  const text = tab?.kind === "text" && tab.loaded && !tab.failed;
-  $("save-btn").disabled = !(office || (tab?.kind === "pdf" && tab.loaded) || (text && !tab.meta.readOnly));
-  $("saveas-btn").disabled = !(office || text);
+  const builtIn = ["text", "pdf"].includes(tab?.kind) && tab.loaded && !tab.failed;
+  $("save-btn").disabled = !(office || (builtIn && !tab.meta?.readOnly));
+  $("saveas-btn").disabled = !(office || builtIn);
   $("export-btn").disabled = !office;
   document.title = tab ? `${tab.dirty ? "• " : ""}${tab.name} — LocalStudio` : "LocalStudio";
   renderBanners();
@@ -157,7 +157,7 @@ function createTab(info, position = state.tabs.length) {
   tab.button.addEventListener("auxclick", (event) => {
     if (event.button === 1) closeTab(tab.id);
   });
-  tab.viewer = info.kind === "text" || info.kind === "image";
+  tab.viewer = ["text", "image", "pdf"].includes(info.kind);
   tab.ext = info.ext || "";
   tab.meta = info.meta || null;
   tab.fileUrl = info.fileUrl || null;
@@ -168,7 +168,6 @@ function createTab(info, position = state.tabs.length) {
     ? el("iframe", { src: info.url, title: info.name, sandbox: "allow-scripts" })
     : el("iframe", { src: info.url, title: info.name, allow: "clipboard-read; clipboard-write; fullscreen" });
   tab.view = el("section", { class: "view" }, [tab.frame]);
-  if (info.kind === "pdf") tab.frame.addEventListener("load", () => watchPdf(tab));
 
   state.tabs.splice(position, 0, tab);
   $("tabs").insertBefore(tab.button, $("tabs").children[position] || null);
@@ -342,13 +341,8 @@ function failTab(tab, message) {
 }
 
 function save(tab) {
-  if (tab.kind === "text") return saveText(tab);
+  if (tab.kind === "text" || tab.kind === "pdf") return saveFromViewer(tab);
   if (tab.kind === "image") return Promise.resolve({ ok: false, error: "Images are view-only." });
-  if (tab.kind === "pdf") {
-    const viewer = tab.frame.contentWindow?.PDFViewerApplication;
-    if (viewer) viewer.downloadOrSave();
-    return Promise.resolve({ ok: true });
-  }
   if (!tab.loaded || tab.failed) return Promise.resolve({ ok: false, error: "not loaded" });
   return new Promise((resolve) => {
     const timer = setTimeout(() => finish({ ok: false, error: "timeout" }), SAVE_TIMEOUT_MS);
@@ -363,7 +357,7 @@ function save(tab) {
 }
 
 async function saveAs(tab, mode, forcedPath) {
-  if (tab.kind === "text" && mode === "saveas") return saveText(tab, { as: true, forcedPath });
+  if ((tab.kind === "text" || tab.kind === "pdf") && mode === "saveas") return saveFromViewer(tab, { as: true, forcedPath });
   if (tab.kind !== "office" || !tab.loaded || tab.failed) return { ok: false, error: "not available" };
   const target = await ls.chooseTarget(tab.id, mode, forcedPath);
   if (!target.ok) return target;
@@ -451,6 +445,12 @@ function onViewerMessage(tab, message) {
     case "failed":
       failTab(tab, String(message.message || "This file could not be displayed."));
       break;
+    case "request":
+      // The frame can only ask; what happens is decided here, as if the user
+      // had used the app's own Save button.
+      if (message.action === "save") save(tab);
+      else if (message.action === "save-as") saveAs(tab, "saveas");
+      break;
     case "content": {
       const resolve = tab.requests.get(message.requestId);
       tab.requests.delete(message.requestId);
@@ -477,16 +477,20 @@ function requestContent(tab, validate) {
   });
 }
 
-/** Save from the built-in text editor through the app's one save path. */
-async function saveText(tab, { as = false, forcedPath } = {}) {
+/** Save from a built-in editor (text, Markdown, PDF) through the app's one save path. */
+async function saveFromViewer(tab, { as = false, forcedPath } = {}) {
   if (!tab.loaded || tab.failed) return { ok: false, error: "not loaded" };
-  if (!as && tab.meta.readOnly) return { ok: false, error: "read-only" };
+  if (!as && tab.meta?.readOnly) return { ok: false, error: "read-only" };
   let content;
   try {
     content = await requestContent(tab, true);
   } catch (err) {
     addBanner(tab, "error", err.message);
     return { ok: false, error: err.message };
+  }
+  if (content.error) {
+    addBanner(tab, "error", content.error);
+    return { ok: false, error: content.error };
   }
   if (content.problems.length) {
     const choice = await ls.confirm({
@@ -537,31 +541,6 @@ async function saveText(tab, { as = false, forcedPath } = {}) {
   }
   viewerPost(tab, { type: "saved" });
   return { ...(await saved), problems: content.problems };
-}
-
-// --------------------------------------------------------- pdf frame ----
-
-function watchPdf(tab) {
-  const viewer = tab.frame.contentWindow?.PDFViewerApplication;
-  if (!viewer?.initializedPromise) return;
-  viewer.initializedPromise.then(() => {
-    viewer.eventBus.on("documentloaded", () => {
-      tab.loaded = true;
-      tab.loadMs = Math.round(performance.now() - tab.openedAt);
-      tab.pages = viewer.pagesCount;
-      renderChrome();
-    });
-    viewer.eventBus.on("documenterror", (event) => {
-      failTab(tab, `This PDF could not be displayed (${event.message || "invalid or damaged file"}).`);
-    });
-    // The document may already be loaded (or have failed) by the time we attach.
-    if (viewer.pdfDocument) {
-      tab.loaded = true;
-      tab.loadMs = Math.round(performance.now() - tab.openedAt);
-      tab.pages = viewer.pagesCount;
-      renderChrome();
-    }
-  });
 }
 
 // -------------------------------------------------------------- home ----

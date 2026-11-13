@@ -34,11 +34,17 @@ you deliberately delete a chart, the same warning appears — that is expected.
   post-save check cannot inspect binary formats, so there is **no loss
   report** for them (a backup is still kept). One sample (`pictures.ppt`)
   fails to open; the app reports this and leaves the file untouched.
-- **PDF** is viewed with pdf.js. You can add text, drawings, highlights and
-  images as annotations and save a copy (the *Save* button downloads it). The
-  page content itself (existing text, layout) cannot be edited, and form
-  filling is whatever pdf.js supports. Scripts inside PDFs do not run with
-  access to anything.
+- **PDF** is viewed with pdf.js in a sandboxed frame. You can add text,
+  drawings, highlights and images as annotations and fill forms; *Save*
+  writes them into the file (with a backup), *Save As* writes a copy. The
+  page content itself (existing text, layout) cannot be edited. **JavaScript
+  inside PDFs never runs**, so forms that calculate or validate with scripts
+  will not do so. **Links in PDFs are not followed.** Printing from the
+  viewer and the signature tool are turned off. There is no content check
+  after saving a PDF (only that a PDF was written). Very large PDFs are
+  parsed inside their own tab without a background worker, so that tab can
+  be sluggish while loading; the rest of the app is unaffected. Viewer
+  preferences (zoom, sidebar) are not remembered between sessions.
 - **Password-protected** files are passed to the engine, which should prompt
   for the password. This path is **untested**, and such files cannot be
   verified after saving.
@@ -130,13 +136,6 @@ you deliberately delete a chart, the same warning appears — that is expected.
 - **Engine isolation relies on** bubblewrap (no network, no view of your home
   directory) plus Landlock per document. The engine's stronger chroot/mount
   namespace jails need privileges a desktop app does not have.
-- **The PDF frame is less isolated than the others.** pdf.js runs in a frame
-  that shares the shell page's origin, so script running inside it could
-  reach the shell's bridge through `window.parent` (open files by path, read
-  recent files). Exploiting that needs a bug in pdf.js that lets a PDF run
-  script in the viewer. The text, Markdown and image viewers do not have
-  this weakness: their frames are sandboxed with an opaque origin. Moving
-  pdf.js into the same kind of sandbox is the top open security item.
 - **Other local programs** running as you could talk to the app's loopback
   ports. Document access still requires an unguessable per-document token,
   and the file-access (WOPI) endpoint is a Unix socket readable only by you.

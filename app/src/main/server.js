@@ -199,9 +199,9 @@ class LocalServer {
     return `${this.origin}/file/${entry.id}?t=${entry.token}`;
   }
 
-  pdfUrl(entry) {
-    const file = `/pdf/${entry.id}?t=${entry.token}`;
-    return `${this.origin}/pdfjs/web/viewer.html?file=${encodeURIComponent(file)}`;
+  /** pdf.js's viewer page; like the other viewers it is given bytes, not a URL. */
+  pdfUrl() {
+    return `${this.origin}/pdfjs/web/viewer.html`;
   }
 
   // ------------------------------------------------------------- UI ----
@@ -250,7 +250,27 @@ class LocalServer {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     };
-    if (viewer) {
+    if (url.pathname.startsWith("/pdfjs/")) {
+      // pdf.js runs in a sandboxed frame (opaque origin), so its own modules,
+      // fonts and character maps are cross-origin fetches of these public,
+      // static library files. Nothing else on this server allows that.
+      headers["Access-Control-Allow-Origin"] = "*";
+      headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+      if (url.pathname === "/pdfjs/web/viewer.html") {
+        const html = data.toString("utf8");
+        if (!html.includes("<head>")) throw new Error("unexpected pdf.js viewer page");
+        data = Buffer.from(html.replace("<head>", '<head>\n<script src="/viewers/dist/pdf-host.js"></script>'));
+        headers["Content-Length"] = data.length;
+        // The frame may load pdf.js's own files and nothing else: no other
+        // path on this server, no other host. Inline styles are needed by
+        // pdf.js's text and annotation layers.
+        const lib = `${this.origin}/pdfjs/`;
+        headers["Content-Security-Policy"] =
+          `default-src 'none'; script-src ${lib} ${this.origin}/viewers/dist/pdf-host.js 'wasm-unsafe-eval'; ` +
+          `style-src ${lib} 'unsafe-inline'; img-src ${lib} blob: data:; font-src ${lib} blob: data:; connect-src ${lib}; ` +
+          `base-uri 'none'; form-action 'none'; frame-ancestors ${this.origin}; sandbox allow-scripts`;
+      }
+    } else if (viewer) {
       // Viewer pages render untrusted content. They are framed with
       // sandbox="allow-scripts" (an opaque origin: no access to the shell,
       // no storage) and may load nothing except their own script and style
@@ -387,7 +407,7 @@ class LocalServer {
   saveBytes(id, body, force) {
     const entry = this.files.get(id);
     if (!entry || entry.closed) return { ok: false, error: "The document is no longer open." };
-    if (entry.kind !== "text") return { ok: false, error: "This document type cannot be saved here." };
+    if (!["text", "pdf"].includes(entry.kind)) return { ok: false, error: "This document type cannot be saved here." };
     if (entry.meta?.readOnly) return { ok: false, error: "This document is read-only." };
     if (body.length > MAX_UPLOAD) return { ok: false, error: "The document is too large to save." };
     let stat;
@@ -409,7 +429,7 @@ class LocalServer {
   saveCopy(id, body, target) {
     const entry = this.files.get(id);
     if (!entry || entry.closed) return { ok: false, error: "The document is no longer open." };
-    if (entry.kind !== "text") return { ok: false, error: "This document type cannot be saved here." };
+    if (!["text", "pdf"].includes(entry.kind)) return { ok: false, error: "This document type cannot be saved here." };
     try {
       atomicWrite(target, body);
     } catch (err) {
@@ -448,6 +468,10 @@ class LocalServer {
           payload.verified = true;
           payload.losses = compareTextMeta(entry.meta, result.meta);
         }
+      } else if (entry.kind === "pdf") {
+        // No content comparison for PDF: confirm only that a PDF was written.
+        const result = await this.inspect(body, "pdf");
+        if (!result.ok) payload.error = `The saved file did not pass validation: ${result.error}`;
       } else if (entry.baseline) {
         const result = await this.inspect(body, path.extname(entry.name).slice(1));
         if (!result.ok) {

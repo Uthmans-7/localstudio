@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(appDir, "src/renderer/viewers/dist");
-const entries = ["text", "image"].filter((name) => fs.existsSync(path.join(appDir, `src/viewers/${name}.js`)));
+const entries = ["text", "image", "pdf-host", "convert"].filter((name) => fs.existsSync(path.join(appDir, `src/viewers/${name}.js`)));
 
 fs.rmSync(outDir, { recursive: true, force: true });
 const result = await build({

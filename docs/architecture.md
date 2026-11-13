@@ -12,9 +12,9 @@
 │   shell page  http://127.0.0.1:<ui>/app/index.html                │
 │     tabs · home/recents · save / save as / export                 │
 │     ├─ <iframe> office editor   http://127.0.0.1:<engine>/…       │
-│     ├─ <iframe> pdf.js viewer   http://127.0.0.1:<ui>/pdfjs/…     │
-│     └─ <iframe sandbox> text / Markdown / image viewer            │
-│          http://127.0.0.1:<ui>/viewers/…  (opaque origin)         │
+│     └─ <iframe sandbox> PDF / text / Markdown / image viewers     │
+│          http://127.0.0.1:<ui>/pdfjs/… and /viewers/…             │
+│          (opaque origin; given bytes, never a path or URL)        │
 └────────────┬──────────────────────────────────┬───────────────────┘
              │ cool.sock (Unix)                 │ wopi.sock (Unix)
 ┌────────────┴──────── bubblewrap sandbox ──────┴───────────────────┐
@@ -38,7 +38,7 @@
 | `app/src/main/server.js` | `uiServer`: static shell UI, pdf.js, token-protected PDF bytes. `wopiServer`: CheckFileInfo / GetFile / PutFile / PutRelativeFile; backups, atomic writes, post-save verification |
 | `app/src/main/inspect.js` | Pre-flight validation (magic numbers, ZIP directory limits, traversal names, zip-bomb ratios, DTD/entity scan) and feature fingerprints; pure functions, no Electron |
 | `app/src/main/inspector.js`, `worker.js` | Run `inspect.js` on a worker thread with a timeout and memory cap |
-| `app/src/viewers/` | Sources of the built-in viewers, bundled by esbuild: `text.js` (CodeMirror editor), `markdown.js` (preview), `large-find.js`, `validate.js`, `encoding.js`, `image.js`, `common.js` (messaging) |
+| `app/src/viewers/` | Sources of the built-in viewers, bundled by esbuild: `pdf-host.js` (adapts the stock pdf.js viewer to the sandbox and the message channel), `text.js` (CodeMirror editor), `markdown.js` (preview), `large-find.js`, `validate.js`, `encoding.js`, `image.js`, `common.js` (messaging) |
 | `app/src/renderer/viewers/` | Viewer pages and stylesheet; `dist/` holds the built bundles and their licence texts |
 | `app/scripts/build-viewers.mjs` | Bundles the viewers and collects third-party licence texts |
 | `app/src/preload/preload.js` | The only bridge to the shell page: a dozen explicit IPC calls |
@@ -52,12 +52,12 @@
 
 **Open.** Shell → `open-path` → worker validates the file (rejects, or returns
 kind, content-verified extension, warnings, baseline fingerprint) → file is
-registered with a random id and a 256-bit token. PDF: iframe to pdf.js with a
-tokenised `/pdf/<id>` URL. Office: iframe to the editor with
+registered with a random id and a 256-bit token. PDF, text, Markdown and
+images: a sandboxed viewer frame that is handed the bytes (below). Office: iframe to the editor with
 `WOPISrc=http://127.0.0.1:9981/wopi/files/<id>`; the engine fetches the bytes
 from the WOPI host through the relay. The engine never learns the path.
 
-**Open (text, Markdown, image).** The worker additionally detects encoding,
+**Open (PDF, text, Markdown, image).** The worker additionally detects encoding,
 byte-order mark and line endings (text) or reads format and dimensions from
 the header (images). The shell creates a sandboxed frame for the viewer
 page; when the page says it is ready, the shell fetches the bytes from its
@@ -78,7 +78,7 @@ fsync, rename), (5) fingerprints the new bytes on the worker and sends
 `file-saved` with any feature classes that shrank. The shell shows a toast or
 a warning banner with a link to the backup.
 
-**Save (text, Markdown).** Shell asks the frame for its content → frame
+**Save (PDF, text, Markdown).** Shell asks the frame for its content → frame
 returns bytes in the file's original encoding and line endings, plus any
 syntax problems → shell asks the user if there are problems → IPC
 `save-file` → `LocalServer.saveBytes()` → the same `commit()` used above:
@@ -106,7 +106,7 @@ it and the shell reloads office tabs. PDFs do not depend on the engine.
 | Engine → user files | Only via WOPI on a `0600` Unix socket, only registered files, token checked in constant time |
 | Text / Markdown / image frame → app | `sandbox="allow-scripts"` and a `sandbox` CSP directive give the frame an opaque origin: no access to the shell page, the bridge, or storage. CSP `default-src 'none'`: no network, no inline script, no eval, no frames, no forms. Messages are matched to the frame by window identity |
 | Office editor frame → app | Different origin from the shell; no preload API |
-| pdf.js frame → app | No preload API of its own, **but it shares the shell's origin and can reach the bridge through `window.parent`** — weaker than the others; see `known-limitations.md` |
+| pdf.js frame → app | Same sandbox as the other viewers. Its CSP additionally lets it load pdf.js's own library files from `/pdfjs/` (scripts, fonts, character maps) and nothing else. Embedded JavaScript and links are disabled |
 | App → network | `webRequest` cancels every request that is not to the two loopback origins; popups and foreign navigations denied; CSP on the shell page |
 | Engine supply chain | Versions and SHA-256 hashes pinned in `app/engine.lock.json` |
 

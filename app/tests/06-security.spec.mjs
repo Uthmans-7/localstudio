@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { close, corpus, expect, open, test, workCopy } from "./helpers.mjs";
+import { close, corpus, expect, open, test, viewerFrame, workCopy } from "./helpers.mjs";
 
 test("the UI cannot reach the internet", async ({ ctx }) => {
   const outcome = await ctx.page.evaluate(async () => {
@@ -54,9 +54,18 @@ test("the engine runs in its own network namespace as an unprivileged user", asy
 
 test("document frames cannot call the app bridge", async ({ ctx }) => {
   const { result } = await open(ctx, workCopy(ctx, path.join(corpus, "generated", "minimal.pdf"), "bridge.pdf"));
-  const frame = ctx.page.frames().find((f) => f.url().includes("/pdfjs/web/viewer.html"));
-  expect(frame).toBeTruthy();
-  expect(await frame.evaluate(() => typeof window.localstudio)).toBe("undefined");
+  const frame = await viewerFrame(ctx, result.id);
+  const probe = await frame.evaluate(() => {
+    const attempt = (fn) => {
+      try {
+        return String(fn());
+      } catch (err) {
+        return `blocked:${err.name}`;
+      }
+    };
+    return { own: typeof window.localstudio, parent: attempt(() => typeof window.parent.localstudio), top: attempt(() => typeof window.top.localstudio) };
+  });
+  expect(probe).toEqual({ own: "undefined", parent: "blocked:SecurityError", top: "blocked:SecurityError" });
   await close(ctx, result.id);
 });
 

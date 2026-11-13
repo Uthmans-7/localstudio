@@ -123,7 +123,7 @@ async function openPath(filePath) {
   }
   const entry = server.register(filePath, info);
   addRecent(filePath);
-  const builtIn = info.kind === "text" || info.kind === "image";
+  const builtIn = ["text", "image", "pdf"].includes(info.kind);
   return {
     ok: true,
     id: entry.id,
@@ -136,11 +136,12 @@ async function openPath(filePath) {
     meta: info.meta || null,
     // Built-in viewers get the bytes from the shell, not from a URL of their own.
     fileUrl: builtIn ? server.fileUrl(entry) : null,
-    url: builtIn
-      ? server.viewerUrl(entry)
-      : info.kind === "pdf"
-        ? server.pdfUrl(entry)
-        : server.editorUrl(entry, engine.editorPath),
+    url:
+      info.kind === "pdf"
+        ? server.pdfUrl()
+        : builtIn
+          ? server.viewerUrl(entry)
+          : server.editorUrl(entry, engine.editorPath),
   };
 }
 

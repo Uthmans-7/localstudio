@@ -124,7 +124,7 @@ that run in the UI, each in its own sandboxed frame.
 
 | Decision | Reason |
 |---|---|
-| Each viewer is an `<iframe sandbox="allow-scripts">` served from the UI's loopback server | The frame gets an opaque origin: it cannot reach the shell page, the IPC bridge, cookies or storage. This is stricter than the pdf.js frame, which is same-origin with the shell (see `known-limitations.md`). |
+| Each viewer is an `<iframe sandbox="allow-scripts">` served from the UI's loopback server | The frame gets an opaque origin: it cannot reach the shell page, the IPC bridge, cookies or storage. pdf.js was moved into the same model afterwards (see "PDF isolation" below). |
 | The shell reads the file and hands the bytes to the frame with `postMessage` | The frame needs no network access at all, so its CSP is `default-src 'none'` plus its own script and style. No CORS exceptions. |
 | Saving goes shell → IPC → `LocalServer.commit()` | One save path for everything: changed-on-disk check, backup, atomic write, post-save verification. The engine's WOPI `PutFile` now calls the same function. |
 | Libraries are bundled with esbuild into two scripts | Fully offline, no runtime `node_modules`, and the build emits the licence text of every bundled package. |
@@ -163,3 +163,68 @@ a whole-file search takes 0.3–0.5 s with no pause longer than about 30 ms.
 Thresholds (in `app/src/main/inspect.js`): syntax highlighting and
 save-time validation up to 5 MB; editing up to 20 MB; read-only up to
 256 MB; larger files are refused.
+
+## PDF isolation and what a PDF editor would plug into (2026-11-14)
+
+pdf.js used to run in a frame that shared the shell's origin, so script
+inside it could reach the app's bridge through `window.parent`. It now runs
+like the other viewers: `<iframe sandbox="allow-scripts">`, opaque origin,
+bytes handed in by the shell, saving only by handing bytes back.
+
+How the stock pdf.js viewer was made to work there, without modifying it:
+
+| Problem in an opaque-origin frame | Solution |
+|---|---|
+| No `localStorage` (pdf.js stores preferences and history) | `pdf-host.js`, loaded before pdf.js, installs an in-memory stand-in |
+| Cannot start a web worker from another origin's URL; module workers cannot be started from a blob either | No worker: pdf.js falls back to parsing on the frame's own thread. The frame is a separate process, so the app stays responsive; a very large PDF can make *its own tab* sluggish while loading |
+| pdf.js's modules, fonts and character maps become cross-origin requests | `/pdfjs/` (public library files only) is served with `Access-Control-Allow-Origin: *`; the frame's CSP allows `/pdfjs/` and nothing else — no other path on the app's server, no other host |
+| Downloads are blocked in a sandbox | The viewer's Save/Download buttons send `request {action: "save"}`; the shell runs its normal save |
+| The page learns its size late | The document is opened only once the frame has a size |
+
+Also turned off: JavaScript embedded in PDFs (`enableScripting: false`),
+following links, printing from the viewer, and the signature tool (it needs
+persistent storage).
+
+### The channel
+
+Seven message types, the same for text, Markdown, images and PDF:
+
+| Direction | Message | Meaning |
+|---|---|---|
+| shell → frame | `init {bytes, name, ext, meta}` | here is the document (no path, no URL) |
+| shell → frame | `get-content {requestId}` | give me the bytes to save |
+| shell → frame | `saved` | your bytes are on disk |
+| shell → frame | `command {name}` | focus, find… |
+| frame → shell | `ready` / `loaded {info}` / `failed {message}` | lifecycle |
+| frame → shell | `dirty {dirty}` | there are unsaved changes |
+| frame → shell | `content {requestId, bytes, problems}` | the bytes asked for |
+| frame → shell | `request {action}` | "the user pressed Save / Save As in here" — a request, not a command: the shell decides |
+
+Everything that touches the disk stays in the main process:
+`LocalServer.commit()` (changed-on-disk check, backup, atomic write,
+verification) for Save, `saveCopy()` for Save As, with the target chosen in
+a native dialog the frame cannot see or influence.
+
+### What a future PDF editor plugs into
+
+A PDF editor — page reorder/rotate/delete, text and image edits, form
+filling, signing — is **another script inside the same frame, behind the
+same messages**. It receives the bytes in `init`, edits them in memory with
+a PDF library, reports `dirty`, and returns the edited bytes in `content`.
+Concretely:
+
+- **Page operations** can reuse `pdf-lib` (already bundled for the Convert
+  screen's merge/split/reorder) on the bytes the frame holds, then reload
+  pdf.js from the result.
+- **Form filling and annotations** already work this way through pdf.js's
+  own `saveDocument()`.
+- **Signing with a certificate** needs a private key. The key must not
+  enter the frame; that would be one new, narrow request type
+  (`request {action: "sign", digest}` answered by the shell), not broader
+  access.
+- **Inserting an image** needs a file the user picks: again a request the
+  shell answers with bytes, after its own dialog and pre-flight check.
+
+The rule for any addition: the frame may *ask* the shell for a specific
+thing and receive bytes; it never gets a path, a general file API, network
+access, or the bridge.
