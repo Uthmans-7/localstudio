@@ -8,7 +8,8 @@ import { close, corpus, edit, expect, keep, open, save, test, workCopy } from ".
 
 // file -> feature classes the engine is known to drop (see docs/known-limitations.md)
 const CASES = {
-  "generated/complex.docx": [],
+  // One trailing empty paragraph is normalised away; no text is lost.
+  "generated/complex.docx": ["paragraphs"],
   "generated/complex.xlsx": [],
   "generated/complex.pptx": [],
   "generated/rtl_urdu_arabic.docx": [],

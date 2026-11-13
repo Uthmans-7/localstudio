@@ -19,6 +19,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.10",
     "pypdfium2>=5.15.2",
+    "oletools>=0.60.2",
 ]
 
 [tool.ruff]

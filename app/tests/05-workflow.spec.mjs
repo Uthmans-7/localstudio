@@ -1,7 +1,7 @@
 // App behaviour: tabs, recent files, save-as, PDF export, discard semantics.
 import fs from "node:fs";
 import path from "node:path";
-import { close, corpus, edit, expect, keep, open, snapshot, tabState, test, waitFor, workCopy } from "./helpers.mjs";
+import { close, corpus, edit, expect, exportPdf, keep, open, snapshot, tabState, test, waitFor, workCopy } from "./helpers.mjs";
 
 async function waitForFile(file, timeout = 60_000) {
   const start = Date.now();
@@ -53,9 +53,7 @@ test("export to PDF writes a PDF and leaves the document open and unchanged", as
   const before = fs.readFileSync(file);
   const { result } = await open(ctx, file);
   const target = path.join(ctx.work, "exported.pdf");
-  const chosen = await ctx.page.evaluate(([id, t]) => window.lsTest.saveAs(id, "export", t), [result.id, target]);
-  expect(chosen.ok).toBe(true);
-  await waitForFile(target);
+  await exportPdf(ctx, result.id, target);
   expect(fs.readFileSync(target).subarray(0, 5).toString()).toBe("%PDF-");
   expect(fs.readFileSync(file).equals(before)).toBe(true);
   expect((await tabState(ctx, result.id)).path).toBe(file);
@@ -70,8 +68,7 @@ for (const [source, targetName, magic] of [
   test(`export ${source} to PDF`, async ({ ctx }) => {
     const { result } = await open(ctx, workCopy(ctx, path.join(corpus, "generated", source), `exp-${source}`));
     const target = path.join(ctx.work, targetName);
-    await ctx.page.evaluate(([id, t]) => window.lsTest.saveAs(id, "export", t), [result.id, target]);
-    await waitForFile(target);
+    await exportPdf(ctx, result.id, target);
     expect(fs.readFileSync(target).subarray(0, 5).toString()).toBe(magic);
     keep("export", target, `${source}.pdf`);
     await close(ctx, result.id);

@@ -4,14 +4,19 @@
   "version": "0.1.0",
   "description": "Offline desktop viewer and editor for office documents and PDFs",
   "license": "MPL-2.0",
-  "author": "Muhammad Uthman",
+  "author": {
+    "name": "Muhammad Uthman",
+    "email": "uthmans.saadii@gmail.com"
+  },
   "main": "src/main/main.js",
   "scripts": {
     "fetch-engine": "node scripts/fetch-engine.mjs",
     "start": "node scripts/run.mjs",
     "test": "playwright test",
     "lint": "node --check src/main/*.js src/sandbox/*.js src/preload/*.js src/renderer/*.js",
-    "dist": "electron-builder --linux AppImage deb"
+    "dist": "node scripts/fetch-engine.mjs && electron-builder --linux deb",
+    "test:all": "playwright test && cd .. && uv run pytest -q",
+    "dist:appimage": "node scripts/fetch-engine.mjs && electron-builder --linux AppImage"
   },
   "dependencies": {
     "fflate": "^0.8.2"
@@ -20,5 +25,103 @@
     "@playwright/test": "^1.49.0",
     "electron": "^45.3.1",
     "electron-builder": "^26.0.0"
-  }
+  },
+  "homepage": "https://example.invalid/localstudio",
+  "build": {
+    "appId": "local.localstudio.app",
+    "productName": "LocalStudio",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "engine",
+        "to": "engine"
+      },
+      {
+        "from": "vendor/pdfjs",
+        "to": "vendor/pdfjs"
+      },
+      {
+        "from": "src/sandbox/init.js",
+        "to": "sandbox-init.js"
+      },
+      {
+        "from": "../THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "category": "Office",
+      "target": [
+        "deb"
+      ],
+      "maintainer": "Muhammad Uthman <uthmans.saadii@gmail.com>",
+      "synopsis": "Offline office document and PDF editor",
+      "fileAssociations": [
+        {
+          "ext": "docx",
+          "name": "Word document"
+        },
+        {
+          "ext": "doc",
+          "name": "Word 97-2003 document"
+        },
+        {
+          "ext": "xlsx",
+          "name": "Excel workbook"
+        },
+        {
+          "ext": "xls",
+          "name": "Excel 97-2003 workbook"
+        },
+        {
+          "ext": "csv",
+          "name": "CSV"
+        },
+        {
+          "ext": "pptx",
+          "name": "PowerPoint presentation"
+        },
+        {
+          "ext": "ppt",
+          "name": "PowerPoint 97-2003 presentation"
+        },
+        {
+          "ext": "odt",
+          "name": "OpenDocument text"
+        },
+        {
+          "ext": "ods",
+          "name": "OpenDocument spreadsheet"
+        },
+        {
+          "ext": "odp",
+          "name": "OpenDocument presentation"
+        },
+        {
+          "ext": "pdf",
+          "name": "PDF document"
+        }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "bubblewrap",
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "libatspi2.0-0",
+        "libsecret-1-0",
+        "fontconfig"
+      ],
+      "compression": "xz"
+    }
+  },
+  "desktopName": "localstudio.desktop"
 }

@@ -180,11 +180,16 @@ class Engine {
       `--o:file_server_root_path=${E}/usr/share/coolwsd`,
       `--o:cache_files.path=${R}/cache`,
       "--o:mount_jail_tree=false",
+      // Go straight to Landlock for per-document isolation. The default order
+      // (mount namespace, then a capability helper) cannot work inside an
+      // unprivileged sandbox, and falling through it leaves the engine with
+      // too few spare document processes for ~20 s after start.
+      "--o:security.capabilities=false",
       "--o:ssl.enable=false",
       "--o:ssl.termination=false",
       "--o:net.listen=loopback",
       "--o:net.proto=IPv4",
-      "--o:logging.level=warning",
+      `--o:logging.level=${process.env.LOCALSTUDIO_ENGINE_LOG || "warning"}`,
       "--o:admin_console.enable=false",
       "--o:storage.wopi.host[0]=127.0.0.1",
       "--o:net.post_allow.host[0]=127.0.0.1",
@@ -224,7 +229,7 @@ class Engine {
     const tail = [];
     const onData = (chunk) => {
       for (const line of chunk.toString().split("\n")) {
-        if (!line || / (TRC|DBG|INF) /.test(line)) continue;
+        if (!line || (!process.env.LOCALSTUDIO_ENGINE_LOG && / (TRC|DBG|INF) /.test(line))) continue;
         tail.push(line);
         if (tail.length > 40) tail.shift();
         this.log(line.slice(0, 400));

@@ -75,9 +75,54 @@ export async function open(ctx, filePath, timeout = 150_000) {
     if (Date.now() > deadline) throw new Error(`timed out opening ${filePath}`);
     // Text formats (CSV, TXT) make the engine ask for import options, exactly
     // as a user would see; accept the detected defaults.
-    const frame = ctx.page.frames().find((f) => f.url().includes(result.id));
-    const ok = frame?.locator(".jsdialog-window button", { hasText: /^OK$/ }).first();
-    if (ok && (await ok.isVisible().catch(() => false))) await ok.click().catch(() => {});
+    await clickInEditor(ctx, result.id, ".jsdialog-window #ok-button");
+    await ctx.page.waitForTimeout(250);
+  }
+}
+
+/** Click a visible element inside a document's editor frame, as a user would. */
+export async function clickInEditor(ctx, id, selector) {
+  const frame = ctx.page.frames().find((f) => f.url().includes(id));
+  if (!frame) return false;
+  return frame
+    .evaluate((sel) => {
+      const node = document.querySelector(sel);
+      if (!node || !node.offsetParent) return false;
+      node.click();
+      return true;
+    }, selector)
+    .catch(() => false);
+}
+
+async function editorPermission(ctx, id) {
+  const frame = ctx.page.frames().find((f) => f.url().includes(id));
+  return frame?.evaluate(() => window.app?.map?._permission).catch(() => null);
+}
+
+/**
+ * CSV and TXT open read-only in the engine, with an Edit button and a
+ * "this format cannot store formatting" confirmation. Go through both.
+ */
+export async function enterEditMode(ctx, id) {
+  const deadline = Date.now() + 30_000;
+  while ((await editorPermission(ctx, id)) !== "edit") {
+    if (Date.now() > deadline) throw new Error("could not switch the document to edit mode");
+    const frame = ctx.page.frames().find((f) => f.url().includes(id));
+    await frame?.evaluate(() => document.querySelector("#mobile-edit-button")?.click()).catch(() => {});
+    await ctx.page.waitForTimeout(300);
+    await clickInEditor(ctx, id, "#modal-dialog-switch-to-edit-mode-modal-nobutton-button");
+    await ctx.page.waitForTimeout(300);
+  }
+}
+
+/** Export through the app; confirms the engine's PDF options dialog. */
+export async function exportPdf(ctx, id, target, timeout = 90_000) {
+  const chosen = await ctx.page.evaluate(([i, t]) => window.lsTest.saveAs(i, "export", t), [id, target]);
+  expect(chosen.ok, JSON.stringify(chosen)).toBe(true);
+  const deadline = Date.now() + timeout;
+  while (!(fs.existsSync(target) && fs.statSync(target).size > 0)) {
+    if (Date.now() > deadline) throw new Error(`timed out exporting ${target}`);
+    await clickInEditor(ctx, id, ".jsdialog-window #ok-button");
     await ctx.page.waitForTimeout(250);
   }
 }
@@ -105,6 +150,7 @@ export const str = (value) => ({ type: "string", value });
 /** Make one real edit through the engine, appropriate to the document type. */
 export async function edit(ctx, id, filePath, marker = "LS-EDIT-MARKER") {
   const ext = path.extname(filePath).slice(1).toLowerCase();
+  if (["csv", "tsv", "txt"].includes(ext)) await enterEditMode(ctx, id);
   if (["xlsx", "xlsm", "xls", "xlsb", "ods", "csv"].includes(ext)) {
     await uno(ctx, id, ".uno:GoToCell", { ToPoint: str("$Z$1") });
     await uno(ctx, id, ".uno:EnterString", { StringName: str(marker) });

@@ -139,6 +139,46 @@ by inspection, not measured.
   using editor internals that are not a supported API. Not attempted beyond
   the converter after the results above.
 
+## Follow-up: the chosen engine inside the finished app
+
+Measured through the real application (`app/tests`, headless Electron,
+engine in its bubblewrap sandbox), not through the converter endpoint.
+
+| Measure | Result |
+|---|---|
+| Engine start, first run ever (builds system template) | ~6.5 s |
+| Engine start, later runs | ~3 s |
+| Open → document loaded, 62 corpus files | median 0.73 s, 90th percentile 1.4 s |
+| `large.xlsx` (150k rows, 450k formulas) | 5.6 s |
+| `large.csv` (300k rows) | 4.2 s (includes confirming the import dialog) |
+| `large.docx` (~6,000 paragraphs) | 1.6 s |
+| `themes.pptx` | 6.0 s |
+| Memory, no documents | engine 410 MB + UI 241 MB |
+| Memory, 3 small documents | engine 591 MB + UI 570 MB |
+| Memory, plus `large.xlsx` | engine 789 MB + UI 646 MB |
+
+Memory is proportional set size summed over the process trees.
+
+Edit-and-save through the app (30 files, a real edit made via the engine,
+then saved in the original format) reproduced the converter results above:
+26 files with no detected loss, and exactly the documented losses for
+`chartex.docx`, `WithChartSheet.xlsx`, `table_test.pptx` and
+`testComment.docx`. Saved files were re-opened with independent Python
+libraries: the edit is present, all 18 formulas hold the correct calculated
+value, and changing one input recalculated its dependants (SUM 550 → 1550).
+
+Corrections to earlier notes in this file:
+
+- One "expected" formula value in the first corpus was wrong (SUMPRODUCT,
+  6187.5; the correct value is 5775, which is what the engine computed). The
+  corpus was fixed; the engine was right throughout.
+- The 10-document limit question is settled by the engine's own
+  configuration text: outside "home mode" there is no limit on open
+  documents or connections.
+- A ~20 s stall on the second document after start, caused by the engine's
+  fallback path between jail mechanisms, was removed by configuring Landlock
+  directly (`security.capabilities=false`).
+
 ## Conclusion
 
 LibreOffice core opens more of the corpus, never crashed, saves every format
