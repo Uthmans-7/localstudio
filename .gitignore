@@ -15,3 +15,4 @@ app/vendor/
 test-out/
 test-results/
 app/src/renderer/viewers/dist/
+tools/sandbox-proof/report.json
