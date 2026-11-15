@@ -21,6 +21,7 @@
         <button id="save-btn" class="action" disabled title="Save (Ctrl+S)">Save</button>
         <button id="saveas-btn" class="action" disabled title="Save As (Ctrl+Shift+S)">Save As</button>
         <button id="export-btn" class="action" disabled title="Export as PDF (Ctrl+Shift+E)">Export PDF</button>
+        <button id="import-btn" class="action" hidden title="Reopen this file and choose character set, separator and other import settings">Import options…</button>
       </div>
     </header>
 
@@ -78,6 +79,7 @@
           <div id="cv-warnings" class="banner" hidden></div>
           <div class="convert-go">
             <button id="cv-start" class="primary" disabled>Convert</button>
+            <button id="cv-cancel" class="action" hidden>Cancel</button>
             <span id="cv-summary" role="status"></span>
           </div>
         </div>

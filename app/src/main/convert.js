@@ -100,6 +100,21 @@ class Converter {
   constructor(deps) {
     Object.assign(this, deps);
     this.approvedDirs = new Set();
+    this.activeRequest = null; // the engine conversion in flight, if any
+  }
+
+  /** Abort the engine conversion that is running now (the Convert screen's Cancel). */
+  cancel() {
+    this.activeRequest?.destroy(new Error("Cancelled."));
+    this.activeRequest = null;
+  }
+
+  async runEngine(engine, source, sourceName, target) {
+    try {
+      return await engine.convert(source, sourceName, target, (request) => (this.activeRequest = request));
+    } finally {
+      this.activeRequest = null;
+    }
   }
 
   approve(dir) {
@@ -177,10 +192,10 @@ class Converter {
       if (/\.html?$/.test(sourceName) && target === "odt") {
         // Straight from HTML the engine writes its "web" flavour of
         // OpenDocument, which is not a real .odt; going through DOCX is.
-        source = await engine.convert(source, sourceName, "docx");
+        source = await this.runEngine(engine, source, sourceName, "docx");
         sourceName = "input.docx";
       }
-      out = await engine.convert(source, sourceName, target);
+      out = await this.runEngine(engine, source, sourceName, target);
     } catch (err) {
       return { ok: false, error: err.message };
     }

@@ -108,6 +108,8 @@ function renderChrome() {
   $("save-btn").disabled = !(office || (builtIn && !tab.meta?.readOnly));
   $("saveas-btn").disabled = !(office || builtIn);
   $("export-btn").disabled = !office;
+  // CSV/TSV are imported with detected settings; this reopens with the engine's import dialog.
+  $("import-btn").hidden = !(tab?.kind === "office" && /\.(csv|tsv)$/i.test(tab.name));
   document.title = tab ? `${tab.dirty ? "• " : ""}${tab.name} — LocalStudio` : "LocalStudio";
   renderBanners();
 }
@@ -179,13 +181,13 @@ function createTab(info, position = state.tabs.length) {
   return tab;
 }
 
-async function openPath(filePath, position) {
+async function openPath(filePath, position, options) {
   const existing = state.tabs.find((t) => t.path === filePath);
   if (existing) {
     activate(existing.id);
     return { ok: true, id: existing.id, existing: true };
   }
-  const info = await ls.openPath(filePath);
+  const info = await ls.openPath(filePath, options);
   if (!info.ok) {
     toast(`Could not open ${info.name || filePath}: ${info.error}`, 9000);
     return info;
@@ -643,6 +645,13 @@ $("open-big").addEventListener("click", openDialog);
 $("save-btn").addEventListener("click", commands.save);
 $("saveas-btn").addEventListener("click", commands["save-as"]);
 $("export-btn").addEventListener("click", commands["export-pdf"]);
+$("import-btn").addEventListener("click", async () => {
+  const tab = activeTab();
+  if (!tab) return;
+  const { path: filePath } = tab;
+  const position = state.tabs.indexOf(tab);
+  if (await closeTab(tab.id)) await openPath(filePath, position, { importOptions: true });
+});
 $("clear-recents").addEventListener("click", async () => {
   await ls.clearRecents();
   refreshRecents();

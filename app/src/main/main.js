@@ -107,7 +107,9 @@ function startEngine() {
 
 // --------------------------------------------------------------- IPC ----
 
-async function openPath(filePath) {
+const LEGACY_BINARY = ["doc", "dot", "xls", "xlt", "ppt", "pps", "pot"];
+
+async function openPath(filePath, options = {}) {
   filePath = path.resolve(String(filePath));
   const ext = path.extname(filePath).slice(1).toLowerCase();
   if (!SUPPORTED.includes(ext)) {
@@ -124,6 +126,7 @@ async function openPath(filePath) {
     }
   }
   const entry = server.register(filePath, info);
+  entry.importOptions = Boolean(options.importOptions); // show the CSV import dialog instead of using defaults
   addRecent(filePath);
   const builtIn = ["text", "image", "pdf"].includes(info.kind);
   return {
@@ -134,7 +137,7 @@ async function openPath(filePath) {
     path: filePath,
     name: path.basename(filePath),
     warnings: info.warnings,
-    canVerify: Boolean(info.fingerprint) || info.kind === "text",
+    canVerify: Boolean(info.fingerprint) || info.kind === "text" || (info.kind === "office" && LEGACY_BINARY.includes(info.ext)),
     meta: info.meta || null,
     // Built-in viewers get the bytes from the shell, not from a URL of their own.
     fileUrl: builtIn ? server.fileUrl(entry) : null,
@@ -239,7 +242,8 @@ function registerIpc() {
     });
     return result.canceled ? [] : result.filePaths;
   });
-  handle("open-path", (filePath) => openPath(filePath));
+  handle("open-path", (filePath, options) => openPath(filePath, { importOptions: Boolean(options?.importOptions) }));
+  handle("convert-cancel", () => converter.cancel());
   handle("close-file", (id) => server.unregister(String(id)));
   handle("choose-target", (id, mode, forcedPath) =>
     chooseTarget(String(id), mode === "export" ? "export" : "saveas", TEST_MODE ? forcedPath : undefined)
@@ -405,6 +409,34 @@ const EDITOR_WATCHDOG = `(() => {
   }, 400);
 })()`;
 
+// CSV and TSV: the editor asks for import options in a dialog whose defaults
+// are already the safe ones (detected character set, separator and quoting;
+// formulas NOT evaluated). Unless the user asked for the options, confirm
+// it for them, making sure "Evaluate formulas" is off first.
+const CSV_DEFAULT_IMPORT = `(() => {
+  if (window.__localstudioCsv) return;
+  window.__localstudioCsv = true;
+  const started = Date.now();
+  const timer = setInterval(() => {
+    const dialog = [...document.querySelectorAll(".jsdialog-window")].find((d) => /Text Import|Separator Options/i.test(d.textContent));
+    if (dialog) {
+      for (const label of dialog.querySelectorAll("label")) {
+        if (/^Evaluate formulas$/i.test(label.textContent.trim())) {
+          const box = label.control || (label.htmlFor && document.getElementById(label.htmlFor));
+          if (box && box.checked) box.click();
+        }
+      }
+      const ok = dialog.querySelector("#ok-button");
+      if (ok) {
+        ok.click();
+        clearInterval(timer);
+      }
+    } else if (Date.now() - started > 120000) {
+      clearInterval(timer);
+    }
+  }, 120);
+})()`;
+
 function watchEditorFrames(contents) {
   contents.on("did-frame-finish-load", (event, isMainFrame, processId, routingId) => {
     if (isMainFrame) return;
@@ -412,6 +444,11 @@ function watchEditorFrames(contents) {
     if (!frame || !engine || !frame.url.startsWith(`${engine.origin}/browser/`)) return;
     if (frame.parent !== contents.mainFrame) return;
     frame.executeJavaScript(EDITOR_WATCHDOG).catch(() => {});
+    const id = /wopi%2Ffiles%2F([0-9a-f]{24})/.exec(frame.url)?.[1];
+    const entry = id && server.files.get(id);
+    if (entry && /\.(csv|tsv)$/i.test(entry.name) && !entry.importOptions) {
+      frame.executeJavaScript(CSV_DEFAULT_IMPORT).catch(() => {});
+    }
   });
 }
 
@@ -424,6 +461,7 @@ function createWindow() {
     show: !TEST_MODE || process.env.LOCALSTUDIO_SHOW === "1",
     backgroundColor: "#f4f5f7",
     title: "LocalStudio",
+    icon: path.resolve(__dirname, "../renderer/icon.png"),
     webPreferences: {
       preload: path.resolve(__dirname, "../preload/preload.js"),
       contextIsolation: true,
@@ -476,6 +514,11 @@ if (!app.requestSingleInstanceLock() && !TEST_MODE) {
       pdfjsRoot: paths.pdfjs,
       backupsDir: path.join(userData, "backups"),
       inspect: (buf, ext) => inspector.buffer(buf, ext),
+      // Used to compare legacy binary files before and after a save.
+      convert: async (buf, name, target) => {
+        await engineReady;
+        return engine.convert(buf, name, target);
+      },
       emit: send,
     });
     // Stable loopback ports keep the web origins stable between launches, so

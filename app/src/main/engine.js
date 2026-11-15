@@ -309,7 +309,7 @@ class Engine {
   }
 
   /** Convert a buffer with the engine (used for "export to PDF" fallbacks and tests). */
-  convert(buffer, fileName, targetExt) {
+  convert(buffer, fileName, targetExt, onRequest) {
     return new Promise((resolve, reject) => {
       const boundary = `----localstudio${Date.now().toString(16)}`;
       const head = Buffer.from(
@@ -336,6 +336,7 @@ class Engine {
           });
         }
       );
+      if (onRequest) onRequest(req); // lets the caller abort a long conversion
       req.on("timeout", () => req.destroy(new EngineError("Conversion timed out.")));
       req.on("error", reject);
       req.end(body);

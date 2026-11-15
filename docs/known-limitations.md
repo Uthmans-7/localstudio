@@ -27,13 +27,20 @@ you deliberately delete a chart, the same warning appears — that is expected.
 
 - **`.xlsb`** opens **view-only** (engine policy). Use *Save As* to convert to
   `.xlsx`.
-- **CSV / TSV** open read-only with the engine's Text Import dialog and an
-  *Edit* button; the engine asks to confirm that the format cannot store
-  formatting before it lets you edit. Saving writes plain CSV.
-- **Legacy `.doc` / `.xls` / `.ppt`** open, edit and save in place. The
-  post-save check cannot inspect binary formats, so there is **no loss
-  report** for them (a backup is still kept). One sample (`pictures.ppt`)
-  fails to open; the app reports this and leaves the file untouched.
+- **CSV / TSV** are imported with the engine's detected settings
+  (character set, separator, quoting) and **formulas are never evaluated**:
+  a cell containing `=1+1` stays that text. Use *Import options…* to reopen
+  the file and choose the settings yourself. The engine still opens them
+  read-only with an *Edit* button and asks to confirm that the format cannot
+  store formatting. Saving writes plain CSV **with LF line endings, even if
+  the file had CRLF**, and pads every row to the same number of columns.
+- **Legacy `.doc` / `.xls` / `.ppt`** open, edit and save in place. Their
+  loss report is produced indirectly: the original and the saved file are
+  both converted to the modern format in the engine and those are compared.
+  It therefore reports what the *conversion* can see, costs a second or two
+  after each save, and is unavailable if the engine cannot convert the
+  file. One sample (`pictures.ppt`) fails to open; the app reports this and
+  leaves the file untouched.
 - **PDF** is viewed with pdf.js in a sandboxed frame. You can add text,
   drawings, highlights and images as annotations and fill forms; *Save*
   writes them into the file (with a backup), *Save As* writes a copy. The
@@ -129,8 +136,9 @@ you deliberately delete a chart, the same warning appears — that is expected.
   included.
 - **HTML to ODT** is converted through DOCX, because the engine otherwise
   writes a "web" variant of OpenDocument that is not a normal `.odt`.
-- Conversions run **one at a time**. A stuck job is stopped after a few
-  minutes. There is no cancel button for a running batch.
+- Conversions run **one at a time**. *Cancel* stops the job in progress and
+  skips the rest; files already written stay. A stuck job is stopped after
+  a few minutes.
 - Converted office files inherit every engine limitation listed above
   (chartsheets, extended charts, animations, and so on).
 - Dropping files onto the Convert screen is wired up but not covered by an

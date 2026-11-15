@@ -151,7 +151,7 @@ export const str = (value) => ({ type: "string", value });
 export async function edit(ctx, id, filePath, marker = "LS-EDIT-MARKER") {
   const ext = path.extname(filePath).slice(1).toLowerCase();
   if (["csv", "tsv"].includes(ext)) await enterEditMode(ctx, id);
-  if (["xlsx", "xlsm", "xls", "xlsb", "ods", "csv"].includes(ext)) {
+  if (["xlsx", "xlsm", "xls", "xlsb", "ods", "csv", "tsv"].includes(ext)) {
     await uno(ctx, id, ".uno:GoToCell", { ToPoint: str("$Z$1") });
     await uno(ctx, id, ".uno:EnterString", { StringName: str(marker) });
   } else if (["pptx", "ppt", "odp"].includes(ext)) {

@@ -1,7 +1,7 @@
 {
   "name": "localstudio",
   "productName": "LocalStudio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline desktop viewer and editor for office documents, PDFs, text, Markdown and images",
   "license": "MPL-2.0",
   "author": {
@@ -229,7 +229,8 @@
           "name": "HTML document",
           "mimeType": "text/html"
         }
-      ]
+      ],
+      "icon": "build/icon.png"
     },
     "deb": {
       "depends": [

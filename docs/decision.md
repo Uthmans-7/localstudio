@@ -306,3 +306,28 @@ HTML (layout), any older binary format, PNG/WebP to JPEG (transparency,
 compression), slides to images, Markdown with linked images to DOCX/PDF,
 and files with macros or tracked changes going to formats that cannot hold
 them. Changing any choice withdraws the confirmation.
+
+## CSV import without a dialog (2026-11-15)
+
+The engine asks for import settings in a dialog every time a CSV or TSV is
+opened, and offers no supported host option to suppress it for an editing
+session. Its defaults, however, are the right ones — measured: UTF-8
+without a byte-order mark is detected (Urdu text intact), `;` and tab
+separators and quoting are detected and written back, and formula-looking
+cells (`=1+1`, `=WEBSERVICE(...)`, `@SUM`, `+1+1`, DDE) stay text. So the
+main process, which already injects a small watchdog into the editor frame,
+confirms that dialog with its defaults, first making sure "Evaluate
+formulas" is off. *Import options…* reopens the file without that
+confirmation. This drives the engine's own dialog through its own button;
+it does not patch the engine. Detecting encoding and separator ourselves
+was rejected: it would duplicate, and could disagree with, what the engine
+then actually does.
+
+## Loss reports for legacy binary formats (2026-11-15)
+
+`.doc`, `.xls` and `.ppt` cannot be fingerprinted (they are not ZIP/XML).
+After a save, the file as it was before the first save and the file just
+written are each converted to DOCX/XLSX/PPTX by the engine and those two
+are compared with the normal fingerprint. The comparison is indirect —
+it sees what survives conversion — but it turns "no report at all" into a
+real check, using only code paths that already existed.

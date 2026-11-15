@@ -16,6 +16,7 @@ const path = require("node:path");
 const { compareFingerprints, compareTextMeta } = require("./inspect.js");
 
 const MAX_UPLOAD = 600 << 20;
+const LEGACY_TO_OOXML = { doc: "docx", dot: "docx", xls: "xlsx", xlt: "xlsx", ppt: "pptx", pps: "pptx", pot: "pptx" };
 const MAX_BACKUPS = 40;
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -470,6 +471,7 @@ class LocalServer {
 
   async verifyAfterSave(entry, body) {
     const payload = { id: entry.id, path: entry.path, backupPath: entry.backupPath, verified: false, losses: [] };
+    const legacyExt = path.extname(entry.name).slice(1).toLowerCase();
     try {
       if (entry.kind === "text") {
         // Text: the bytes written are exactly the editor's; confirm that what
@@ -480,6 +482,23 @@ class LocalServer {
         } else {
           payload.verified = true;
           payload.losses = compareTextMeta(entry.meta, result.meta);
+        }
+      } else if (LEGACY_TO_OOXML[legacyExt] && this.convert && entry.backupPath) {
+        // Legacy binary formats cannot be inspected directly. Convert the
+        // file as it was before the first save, and the file just written,
+        // to their OOXML equivalents and compare those.
+        const ooxml = LEGACY_TO_OOXML[legacyExt];
+        const fingerprintOf = async (bytes) => {
+          const converted = await this.convert(bytes, `compare.${legacyExt}`, ooxml);
+          const result = await this.inspect(converted, ooxml);
+          return result.ok ? result.fingerprint : null;
+        };
+        entry.legacyBaseline ??= await fingerprintOf(await fs.promises.readFile(entry.backupPath));
+        const after = await fingerprintOf(body);
+        if (entry.legacyBaseline && after) {
+          payload.verified = true;
+          payload.viaConversion = true;
+          payload.losses = compareFingerprints(entry.legacyBaseline, after);
         }
       } else if (entry.kind === "pdf") {
         // No content comparison for PDF: confirm only that a PDF was written.

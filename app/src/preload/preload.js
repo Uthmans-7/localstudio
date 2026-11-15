@@ -10,7 +10,7 @@ const EVENTS = ["engine-state", "file-saved", "file-saved-as", "menu-command", "
 contextBridge.exposeInMainWorld("localstudio", {
   getState: () => ipcRenderer.invoke("get-state"),
   openDialog: () => ipcRenderer.invoke("open-dialog"),
-  openPath: (filePath) => ipcRenderer.invoke("open-path", filePath),
+  openPath: (filePath, options) => ipcRenderer.invoke("open-path", filePath, options),
   closeFile: (id) => ipcRenderer.invoke("close-file", id),
   chooseTarget: (id, mode, forcedPath) => ipcRenderer.invoke("choose-target", id, mode, forcedPath),
   getRecents: () => ipcRenderer.invoke("get-recents"),
@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("localstudio", {
     write: (request) => ipcRenderer.invoke("convert-write", request),
     chooseDir: (forcedPath) => ipcRenderer.invoke("convert-choose-dir", forcedPath),
     reveal: (filePath) => ipcRenderer.invoke("convert-reveal", filePath),
+    cancel: () => ipcRenderer.invoke("convert-cancel"),
   },
   saveFile: (id, bytes, force) => ipcRenderer.invoke("save-file", id, bytes, force),
   saveFileAs: (id, bytes, forcedPath) => ipcRenderer.invoke("save-file-as", id, bytes, forcedPath),

@@ -13,6 +13,7 @@ const cv = {
   outDir: null,
   running: false,
   confirmed: false, // lossy conversions were acknowledged for this run
+  cancelled: false, // the user pressed Cancel during this run
   frame: null,
   ready: null,
   requests: new Map(),
@@ -221,7 +222,7 @@ async function runJob(items, target) {
 /** @returns {Promise<{started: boolean, warnings?: string[], problems?: string[], results?: object[]}>} */
 async function startConversion() {
   if (cv.running) return { started: false, problems: ["A conversion is already running."] };
-  const ready = cv.items.filter((item) => item.plan?.ok && ["ready", "done", "failed"].includes(item.status));
+  const ready = cv.items.filter((item) => item.plan?.ok && ["ready", "done", "failed", "cancelled"].includes(item.status));
   const problems = [];
   if (!ready.length) problems.push("Add at least one file that can be converted.");
   if (!cv.outDir) problems.push("Choose an output folder.");
@@ -259,26 +260,47 @@ async function startConversion() {
   }
 
   cv.running = true;
+  cv.cancelled = false;
   for (const item of ready) Object.assign(item, { status: "queued", message: "Waiting…", outputs: [] });
   renderConvert();
   for (const job of jobs) {
+    if (cv.cancelled) {
+      setStatus(job.items, "cancelled", "Cancelled");
+      continue;
+    }
     setStatus(job.items, "running", "Converting…");
     try {
       const written = await runJob(job.items, job.target);
       for (const item of job.items) item.outputs = written;
+      // A job that finished writing before Cancel took effect keeps its result.
       setStatus(job.items, "done", written.length === 1 ? "Done" : `Done — ${written.length} files`);
     } catch (err) {
       cv.onProgress = null;
-      setStatus(job.items, "failed", err.message || "The conversion failed.");
+      if (cv.cancelled) setStatus(job.items, "cancelled", "Cancelled");
+      else setStatus(job.items, "failed", err.message || "The conversion failed.");
     }
   }
   cv.running = false;
   cv.confirmed = false;
   const failed = ready.filter((i) => i.status === "failed").length;
+  const skipped = ready.filter((i) => i.status === "cancelled").length;
   const files = new Set(ready.flatMap((i) => i.outputs)).size;
-  $("cv-summary").textContent = `${files} file${files === 1 ? "" : "s"} written to ${cv.outDir}${failed ? ` · ${failed} could not be converted` : ""}`;
+  $("cv-summary").textContent = `${files} file${files === 1 ? "" : "s"} written to ${cv.outDir}${failed ? ` · ${failed} could not be converted` : ""}${skipped ? ` · ${skipped} cancelled` : ""}`;
   renderConvert();
   return { started: true, results: convertSnapshot() };
+}
+
+/** Stop the running batch: abort the job in flight and skip the rest. Files already written stay. */
+function cancelConversion() {
+  if (!cv.running || cv.cancelled) return;
+  cv.cancelled = true;
+  ls.convert.cancel(); // an engine conversion in flight
+  // A worker job in flight: discard the worker; a fresh one is created on demand.
+  for (const settle of cv.requests.values()) settle({ ok: false, error: "Cancelled" });
+  cv.requests.clear();
+  cv.frame?.remove();
+  cv.frame = cv.ready = null;
+  renderConvert();
 }
 
 // ----------------------------------------------------------- rendering ----
@@ -340,6 +362,9 @@ function renderConvert() {
   start.disabled = cv.running || !convertible;
   start.textContent = cv.running ? "Converting…" : cv.confirmed && warnings.length ? "Convert anyway" : "Convert";
   for (const id of ["cv-add", "cv-choose"]) $(id).disabled = cv.running;
+  $("cv-cancel").hidden = !cv.running;
+  $("cv-cancel").disabled = cv.cancelled;
+  $("cv-cancel").textContent = cv.cancelled ? "Cancelling…" : "Cancel";
 }
 
 $("cv-add").addEventListener("click", async () => addFiles(await ls.convert.add()));
@@ -350,6 +375,7 @@ $("cv-choose").addEventListener("click", async () => {
   renderConvert();
 });
 $("cv-start").addEventListener("click", startConversion);
+$("cv-cancel").addEventListener("click", cancelConversion);
 $("convert-tab").addEventListener("click", () => activate("convert"));
 $("open-convert").addEventListener("click", () => activate("convert"));
 renderConvert();
@@ -358,6 +384,7 @@ renderConvert();
 window.lsConvert = {
   addFiles,
   start: startConversion,
+  cancel: cancelConversion,
   snapshot: convertSnapshot,
   clear: clearItems,
   setTarget: (which, id) => {
