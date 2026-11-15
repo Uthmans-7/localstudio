@@ -140,8 +140,8 @@ sudo apt install ./dist/localstudio_0.2.0_amd64.deb
 
 ```bash
 uv sync
-cd app && npx playwright test          # E2ECOUNT end-to-end tests in the real app (~7 min)
-cd .. && uv run pytest                 # PYCOUNT checks of the files that run saved
+cd app && npx playwright test          # 317 end-to-end tests in the real app (~7 min)
+cd .. && uv run pytest                 # 141 checks of the files that run saved
 node tools/sandbox-proof/run.mjs       # canary documents must reach nothing
 ```
 

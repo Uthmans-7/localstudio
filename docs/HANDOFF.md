@@ -12,7 +12,7 @@ commands), then this. Last updated: 2026-11-15.
 | Text/code (txt, log, json, yaml, xml, toml, ini) | CodeMirror 6 editor, encoding and EOL preserved byte-exactly, syntax check on save, read-only above 20 MB |
 | Markdown, HTML | Same editor + sanitised preview (Editor / Split / Preview) |
 | Images (png, jpg, webp, gif, svg, tiff multi-page) | View only: zoom, fit, rotate, pan |
-| Convert | Batch screen: engine pairs, images, images→PDF, PDF merge/split/reorder, Markdown→HTML/DOCX/PDF, slides→PNG. Lossy warnings. Originals untouched |
+| Convert | Batch screen: engine pairs, images, images→PDF, PDF merge/split/reorder, Markdown→HTML/DOCX/PDF, slides→PNG. Lossy warnings, Cancel. Originals untouched |
 | Packaging | `.deb` builds (`npm run dist`). **Installing it has never been verified** (no sudo in the dev environment) |
 | Tests | See "Status at handoff" at the end of this file for exact counts |
 
@@ -175,9 +175,57 @@ Before tagging: `tools/check_engine_updates.py`, both test suites, update
 ## Status at handoff
 
 <!-- STATUS:BEGIN -->
-- Version: 0.1.0
-- Last full run: 302 end-to-end tests and 141 Python checks passed (7
-  skipped) on 2026-11-15, before the launch-readiness round.
-- Launch-readiness round: in progress — see the commit log for which
-  items landed.
+- Version: **0.2.0** (2026-11-15).
+- Last full run, from a clean state, on the commit that adds this text:
+  **317 of 317 end-to-end tests passed** (`npx playwright test`, 6.2 min)
+  and **141 Python checks passed, 7 skipped** (`uv run pytest`; the skips
+  are binary/text formats with no package to fingerprint).
+- `.deb` builds: `app/dist/localstudio_0.2.0_amd64.deb`, 383.6 MB. The
+  unpacked build was launched and opened one file of each kind. **The
+  package itself has never been installed.**
+- Sandbox proof kit: PASS on the development machine (browser control 4
+  requests, LocalStudio 0). The stock-LibreOffice control has never been
+  run (not installed there).
+- Engine: CODE 26.04.6.1, the newest published build as of 2026-11-15.
+
+Launch-readiness round, all items landed:
+
+1. Engine vs advisories → `docs/security-status.md`,
+   `tools/check_engine_updates.py`. No bump was possible.
+2. Sandbox proof kit → `tools/sandbox-proof/`, `app/tests/13-canaries.spec.mjs`.
+3. `SECURITY.md`.
+4. Icon, 0.2.0, CSV/TSV import without dialog + *Import options…*,
+   Convert *Cancel*, loss reports for `.doc/.xls/.ppt`
+   (`app/tests/14-polish.spec.mjs`).
+5. `LICENSE` (MPL-2.0), `CONTRIBUTING.md`, `.github/` templates and CI.
+6. Launch README.
+7. `CLAUDE.md` and this file.
+
+**Things the maintainer must do by hand before publishing** (placeholders
+left on purpose):
+
+- `.github/ISSUE_TEMPLATE/config.yml`: replace `OWNER/REPO`.
+- `SECURITY.md`: enable GitHub private vulnerability reporting; add an
+  e-mail address if wanted (see the HTML comment there).
+- `app/package.json`: `homepage` is `https://example.invalid/localstudio`.
+- `docs/screenshots/`: capture the images the README references
+  (`docs/screenshots/README.md` lists them); until then the README shows
+  broken images.
+- **The CI workflow has never run on GitHub.** The same commands pass
+  locally with the engine removed (88 tests), but Electron on a hosted
+  runner may need extra system packages or flags; watch the first run.
+- Install the `.deb` once and confirm it starts (open issue 1).
+
+Found during this round and worth knowing:
+
+- The engine writes CSV with **LF** line endings regardless of the
+  original (documented; not fixable without post-processing the bytes in
+  `server.js` `putFile`, which would be a reasonable small feature:
+  remember the original EOL at open and restore it for `.csv`/`.tsv`).
+- CSV import relies on the engine's dialog having an `#ok-button` and a
+  label "Evaluate formulas" (English UI is forced with `lang=en-US`). If
+  an engine update changes that dialog, `14-polish` fails loudly: the
+  file then simply shows the dialog again, which is safe.
+- Legacy loss reports cost two extra engine conversions per save.
 <!-- STATUS:END -->
+
