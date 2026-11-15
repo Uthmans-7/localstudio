@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, webFrameMain } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { Converter } = require("./convert.js");
 const { Engine } = require("./engine.js");
 const { Inspector } = require("./inspector.js");
 const { FAMILIES, SUPPORTED } = require("./inspect.js");
@@ -28,6 +29,7 @@ let win = null;
 let server = null;
 let engine = null;
 let inspector = null;
+let converter = null;
 let engineState = { state: "starting", message: "" };
 let engineReady = null;
 let quitting = false;
@@ -252,6 +254,28 @@ function registerIpc() {
     const known = [...server.files.values()].some((f) => f.path === filePath || f.backupPath === filePath);
     if (known) shell.showItemInFolder(filePath);
   });
+  // ---- Convert screen
+  handle("convert-add", async () => {
+    const result = await dialog.showOpenDialog(win, { title: "Add files to convert", properties: ["openFile", "multiSelections"] });
+    return result.canceled ? [] : result.filePaths;
+  });
+  handle("convert-plan", (filePath) => converter.plan(filePath));
+  handle("convert-release", (ids) => converter.release(Array.isArray(ids) ? ids : []));
+  handle("convert-engine", (request) => converter.engineConvert(request || {}));
+  handle("convert-write", (request) => converter.write(request || {}));
+  handle("convert-choose-dir", async (forcedPath) => {
+    let dir = TEST_MODE ? forcedPath : undefined;
+    if (!dir) {
+      const result = await dialog.showOpenDialog(win, { title: "Choose output folder", properties: ["openDirectory", "createDirectory"] });
+      if (result.canceled || !result.filePaths[0]) return null;
+      dir = result.filePaths[0];
+    }
+    converter.approve(dir);
+    return path.resolve(dir);
+  });
+  handle("convert-reveal", (filePath) => {
+    if (converter.approvedDirs.has(path.dirname(path.resolve(String(filePath))))) shell.showItemInFolder(path.resolve(String(filePath)));
+  });
   handle("save-file", (id, bytes, force) => server.saveBytes(String(id), Buffer.from(bytes), Boolean(force)));
   handle("save-file-as", (id, bytes, forcedPath) => saveFileAs(String(id), bytes, TEST_MODE ? forcedPath : undefined));
   handle("test-control", (command) => {
@@ -463,6 +487,14 @@ if (!app.requestSingleInstanceLock() && !TEST_MODE) {
     } catch {
       /* first run */
     }
+    converter = new Converter({
+      server,
+      inspector,
+      engine: async () => {
+        await engineReady;
+        return engine;
+      },
+    });
     await server.start(Number(ports.ui) || 0);
     await engine.listen(Number(ports.engine) || 0);
     fs.writeFileSync(portsFile, JSON.stringify({ ui: server.port, engine: engine.port }));

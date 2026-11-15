@@ -19,12 +19,13 @@ Document Foundation, Mozilla or Microsoft.
 | yaml | 2.x | YAML syntax check | ISC | same file |
 | smol-toml | 1.x | TOML syntax check | BSD-3-Clause | same file |
 | UTIF.js (`utif`) with pako | 3.1 / 1.x | TIFF decoding | MIT (pako: MIT and Zlib) | same file |
+| @cantoo/pdf-lib (with `tslib`, pako and its bundled font metrics) | 2.11 | PDF merge, split, reorder; images to PDF | MIT (tslib: 0BSD) | same file |
 | bubblewrap (system package, not bundled) | — | Engine sandbox | LGPL-2.0+ | your distribution |
 
 The viewer libraries are compiled into `app/src/renderer/viewers/dist/` by
 `npm run build:viewers`, which also writes
 `THIRD-PARTY-LICENSES.txt` there: the name, version and full licence text of
-every package that ended up in the bundles (40 at the time of writing). That
+every package that ended up in the bundles (46 at the time of writing). That
 file ships inside the application and is the authoritative list.
 
 Development and test tooling only (not shipped): esbuild (MIT), Playwright (Apache-2.0),

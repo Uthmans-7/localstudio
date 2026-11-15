@@ -245,3 +245,64 @@ Preview layout as Markdown. Differences from the Markdown preview:
   nonce; the HTML viewer page alone allows inline style *attributes*.
 - Rendering HTML in the office engine or a real browser view was rejected:
   both would execute or fetch things the user did not ask for.
+
+## Convert (2026-11-15)
+
+A Convert screen turns one or many files into another format. Originals are
+only ever read; results are new files in a folder the user chooses, and an
+existing file is never replaced (a number is added to the name instead).
+
+### Who does the work
+
+| Conversion | Done by | Why there |
+|---|---|---|
+| Documents, spreadsheets, presentations between Word/Excel/PowerPoint/OpenDocument/RTF/TXT/HTML/CSV, and any of them to PDF | The office engine's converter endpoint, inside its bubblewrap sandbox | Same filters as editing, already measured in `benchmarks.md`; all 64 pairs work |
+| Slides to PNG | Engine to PDF, then pdf.js rasterises every page in the sandboxed worker frame | The engine's own PNG export writes only the first slide |
+| PNG / JPEG / WebP to each other | Browser decoders and canvas in the sandboxed worker frame | Nothing to bundle; untrusted images are decoded in a sandbox |
+| Images to PDF; PDF merge, split, extract/reorder | `@cantoo/pdf-lib` in the sandboxed worker frame | See below |
+| Markdown to HTML | markdown-it + DOMPurify in the worker frame | Same parser and rules as the preview; raw HTML stays text |
+| Markdown to DOCX / PDF | That HTML, pre-flighted again, then the engine | Reuses two tested paths instead of adding a third |
+
+Every input goes through the same pre-flight check as *Open* before
+anything reads it. Every output is validated by the same checker before it
+is written (an engine result that is not what its extension says is
+refused), and can only be written into a folder the user picked in a native
+dialog or the folder of an input.
+
+### PDF library: `@cantoo/pdf-lib`
+
+| Candidate | Licence | State | Verdict |
+|---|---|---|---|
+| **@cantoo/pdf-lib 2.11** | MIT | Released Sept 2026; maintained fork of pdf-lib | **Chosen.** Pure JavaScript, so it runs inside the sandboxed frame with no native code; copies pages between documents (merge, split, reorder) and embeds PNG/JPEG. Same API as pdf-lib, which is widely documented |
+| pdf-lib 1.17 | MIT | Last release 2022 | Unmaintained original |
+| @pdfme/pdf-lib 6 | MIT | Maintained | Fork tailored to pdfme's own product; smaller audience |
+| MuPDF.js 1.28 | AGPL-3.0 | Very active, most capable | Licence would bind the whole app to AGPL terms |
+| pdf.js | Apache-2.0 | Very active | Reads and renders; cannot write new PDFs from pages |
+| jsPDF | MIT | Maintained | Creates PDFs; cannot take pages from existing ones |
+| qpdf / pdfcpu (command-line) | Apache-2.0 | Maintained | Native binaries to ship and sandbox per platform |
+
+Limit accepted: pdf-lib rewrites the files it produces (no incremental
+update), refuses encrypted PDFs, and can drop document-level extras such as
+bookmarks when copying pages.
+
+### PDF to Word is deliberately left out
+
+Converting PDF to an editable document means *reconstructing* structure
+that a PDF does not contain: it stores positioned glyphs and shapes, not
+paragraphs, tables, columns or reading order. The engine can import a PDF,
+but as a drawing with one text box per line, which is not a usable Word
+file; exporting that as DOCX would look like a conversion while silently
+producing something uneditable, the opposite of this app's "no silent loss"
+rule. Doing it properly needs layout analysis (and OCR for scans), which no
+library that fits the offline, permissively-licensed constraints does well.
+It is better absent than misleading.
+
+### Lossy conversions
+
+The app warns, and waits for a second confirmation, before conversions that
+are known to drop something: a multi-sheet workbook to CSV (first sheet
+only; values instead of formulas), anything to plain text, documents to
+HTML (layout), any older binary format, PNG/WebP to JPEG (transparency,
+compression), slides to images, Markdown with linked images to DOCX/PDF,
+and files with macros or tracked changes going to formats that cannot hold
+them. Changing any choice withdraws the confirmation.

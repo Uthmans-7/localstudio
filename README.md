@@ -5,7 +5,10 @@ Markdown and images entirely on your own machine. No cloud, no uploads, no
 Microsoft Office.
 
 - **Office:** DOCX/DOC/RTF/ODT · XLSX/XLS/XLSB(view)/ODS/CSV · PPTX/PPT/ODP
-- **PDF:** view + annotate
+- **PDF:** view, annotate and fill forms in a sandboxed viewer; save in place
+- **HTML:** source editor with a sanitised preview
+- **Convert:** documents, spreadsheets, presentations, images, Markdown and
+  PDFs (merge / split / reorder) — offline, originals untouched
 - **Text and code:** TXT, LOG, JSON, YAML, XML, TOML, INI — highlighting,
   search, syntax check on save, encoding and line endings preserved
 - **Markdown:** editor with live, sanitised preview
@@ -58,6 +61,17 @@ does not need this.
   and lets you save anyway. Files over 20 MB open read-only.
 - **Markdown:** switch between *Editor*, *Split* and *Preview*. Links in the
   preview are shown but never opened.
+- **HTML:** like Markdown — source on the left, a sanitised rendering on the
+  right. Scripts never run and nothing is fetched; the source is saved
+  exactly as typed.
+- **PDF:** *Save* writes annotations and form entries into the file (a
+  backup is kept); *Save As* writes a copy. JavaScript inside PDFs and links
+  are disabled.
+- **Convert:** open the *Convert* tab, add files, pick a target for each
+  and an output folder, then *Convert*. If a conversion would lose
+  something (for example a multi-sheet workbook to CSV) the app lists what
+  and asks again. Two or more PDFs default to *Merge*; use the arrows to
+  set their order.
 - **Images:** `+` `-` zoom, `0` fit, `1` actual size, `R` rotate, drag to
   pan, `Ctrl`+wheel to zoom, `Page Up/Down` for TIFF pages.
 
@@ -66,13 +80,14 @@ does not need this.
 ```bash
 uv sync                               # Python tooling
 uv run python tools/make_corpus.py    # regenerates large + hostile files
-cd app && npm test                    # 201 end-to-end tests in the real app
+cd app && npm test                    # 302 end-to-end tests in the real app
 cd .. && uv run pytest                # verifies the files the app saved
 ```
 
 `npm test` runs headless. Set `LOCALSTUDIO_SHOW=1` to watch it. It writes
-saved documents to `test-out/`, which `pytest` then re-opens with independent
-libraries (formula values, edit markers, feature counts, macro source).
+saved and converted files to `test-out/`, which `pytest` then re-opens with
+independent libraries (formula values, edit markers, feature counts, macro
+source, encodings, page counts and order, image sizes).
 
 Other tooling:
 

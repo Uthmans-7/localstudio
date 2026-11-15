@@ -11,6 +11,7 @@
       <button id="home-tab" class="tab home active" title="Home (Alt+Home)" aria-label="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" /></svg>
       </button>
+      <button id="convert-tab" class="tab fixed" title="Convert files">Convert</button>
       <div id="tabs" role="tablist"></div>
       <button id="open-btn" class="icon-btn" title="Open file (Ctrl+O)" aria-label="Open file">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -29,11 +30,12 @@
       <section id="home" class="view active">
         <div class="home-inner">
           <h1>LocalStudio</h1>
-          <p class="tagline">Open, edit and save office documents and PDFs. Everything stays on this computer.</p>
+          <p class="tagline">Open, edit, save and convert documents, PDFs, text and images. Everything stays on this computer.</p>
           <div id="dropzone">
             <button id="open-big" class="primary">Open file…</button>
             <p>or drop files here</p>
-            <p class="formats">Word · Excel · PowerPoint · OpenDocument · CSV · PDF</p>
+            <p class="formats">Word · Excel · PowerPoint · OpenDocument · CSV · PDF · text · Markdown · HTML · images</p>
+            <p><button id="open-convert" class="link">Convert files to another format…</button></p>
           </div>
           <div id="engine-status" class="status starting" role="status">Starting the office engine…</div>
           <div class="recent-head">
@@ -44,9 +46,46 @@
           <p id="no-recents" class="muted">Files you open will appear here.</p>
         </div>
       </section>
+
+      <section id="convert" class="view">
+        <div class="convert-inner">
+          <h1>Convert</h1>
+          <p class="tagline">
+            Converted files are written as new files in the output folder. Your originals are never changed, and
+            nothing leaves this computer.
+          </p>
+          <div class="convert-bar">
+            <button id="cv-add" class="primary">Add files…</button>
+            <span class="muted">or drop files anywhere on this page</span>
+            <span class="spacer"></span>
+            <button id="cv-clear" class="link" hidden>Clear list</button>
+          </div>
+          <table id="cv-table" hidden>
+            <thead>
+              <tr><th>File</th><th>Convert to</th><th>Result</th><th><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody id="cv-rows"></tbody>
+          </table>
+          <p id="cv-empty" class="muted">
+            Documents, spreadsheets and presentations convert between Word, Excel, PowerPoint, OpenDocument and PDF.
+            Images convert between PNG, JPEG and WebP, or into a PDF. PDFs can be merged, split, or have their
+            pages extracted and reordered. Markdown converts to HTML, Word or PDF.
+          </p>
+          <div class="convert-out">
+            <span>Output folder:</span> <code id="cv-dir">not chosen</code>
+            <button id="cv-choose" class="action">Choose…</button>
+          </div>
+          <div id="cv-warnings" class="banner" hidden></div>
+          <div class="convert-go">
+            <button id="cv-start" class="primary" disabled>Convert</button>
+            <span id="cv-summary" role="status"></span>
+          </div>
+        </div>
+      </section>
     </main>
 
     <div id="toasts" aria-live="polite"></div>
     <script src="app.js"></script>
+    <script src="convert.js"></script>
   </body>
 </html>

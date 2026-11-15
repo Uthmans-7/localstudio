@@ -230,3 +230,43 @@ body.licenses { overflow: auto; }
 .doc table { border-collapse: collapse; width: 100%; margin: 12px 0 24px; }
 .doc th, .doc td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .doc code { font-size: 12px; overflow-wrap: anywhere; }
+
+/* ---- Convert screen ---- */
+.tab.fixed { padding: 0 12px; }
+#convert { overflow: auto; background: var(--bg); }
+.convert-inner { max-width: 980px; margin: 0 auto; padding: 32px 24px 60px; }
+.convert-bar, .convert-out, .convert-go { display: flex; align-items: center; gap: 12px; margin: 16px 0; flex-wrap: wrap; }
+#cv-table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+#cv-table th, #cv-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+#cv-table th { font-size: 12px; color: var(--muted); font-weight: 600; }
+#cv-table tr:last-child td { border-bottom: none; }
+.cv-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cv-table select, #cv-table input.pages {
+  height: 28px;
+  max-width: 240px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  padding: 0 6px;
+}
+#cv-table input.pages { width: 120px; margin-left: 6px; }
+.cv-status { min-width: 220px; overflow-wrap: anywhere; }
+.cv-status .link { display: block; text-align: left; }
+.cv-status.failed > span, .cv-status.blocked > span { color: #b3261e; }
+.cv-status.done > span { color: #1d7044; font-weight: 600; }
+.cv-tools { white-space: nowrap; text-align: right; }
+.cv-tools .link { margin-left: 8px; text-decoration: none; }
+.cv-tools .link:disabled { opacity: 0.35; cursor: default; }
+#cv-warnings { display: block; border: 1px solid var(--warn-line); border-radius: 8px; }
+#cv-warnings ul { margin: 6px 0 0; padding-left: 20px; }
+#cv-dir { overflow-wrap: anywhere; }
+.worker-frame { position: absolute; width: 0; height: 0; border: 0; visibility: hidden; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-color-scheme: dark) {
+  .cv-status.failed > span, .cv-status.blocked > span { color: #ff8a80; }
+  .cv-status.done > span { color: #7fd6a8; }
+}
+
+[hidden] { display: none !important; }

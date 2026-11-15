@@ -107,6 +107,36 @@ you deliberately delete a chart, the same warning appears — that is expected.
   beyond what the browser applies itself.
 - HEIC/HEIF, AVIF, BMP, ICO, PSD and camera RAW are not supported.
 
+## Convert
+
+- **PDF to Word/Excel/PowerPoint is not offered** (see `decision.md` for
+  why). PDFs can only be merged, split, and have pages extracted or
+  reordered.
+- **Password-protected PDFs** cannot be merged, split or reordered.
+  Merging or extracting pages can drop document-level extras (bookmarks,
+  named destinations, some form data); page content is kept.
+- **CSV output** contains the first sheet only, with values instead of
+  formulas. **TXT output** starts with a UTF-8 byte-order mark.
+- **Slides to PNG** renders each slide 1920 pixels wide through PDF;
+  animations, notes and transitions are not represented.
+- **Image conversion** covers PNG, JPEG and WebP only (not GIF, TIFF or
+  SVG). JPEG and WebP are written at quality 0.92; metadata (EXIF, colour
+  profiles) is not carried over; animated WebP becomes a still.
+- **Images to PDF** makes each page the size of its image at 96 pixels per
+  inch; there are no margin or paper-size options.
+- **Markdown to DOCX/PDF** goes through HTML and the office engine, so the
+  result is plainly styled; images referenced by path or address are not
+  included.
+- **HTML to ODT** is converted through DOCX, because the engine otherwise
+  writes a "web" variant of OpenDocument that is not a normal `.odt`.
+- Conversions run **one at a time**. A stuck job is stopped after a few
+  minutes. There is no cancel button for a running batch.
+- Converted office files inherit every engine limitation listed above
+  (chartsheets, extended charts, animations, and so on).
+- Dropping files onto the Convert screen is wired up but not covered by an
+  automated test; adding files through the button and the conversions
+  themselves are.
+
 ## Behaviour you might not expect
 
 - **Nothing is written until you save.** The engine's autosave and

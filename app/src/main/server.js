@@ -288,6 +288,14 @@ class LocalServer {
         // <style> elements are re-inserted with the nonce). CSS can load
         // nothing here: there is no network permission to load it with.
         if (target.endsWith("html.html")) headers["Content-Security-Policy"] += "; style-src-attr 'unsafe-inline'";
+        // The conversion worker rasterises PDFs with pdf.js, so it may load
+        // pdf.js's own library files (and nothing else) like the PDF viewer.
+        if (target.endsWith("convert.html")) {
+          const lib = `${this.origin}/pdfjs/`;
+          headers["Content-Security-Policy"] = headers["Content-Security-Policy"]
+            .replace("script-src ", `script-src ${lib}build/ 'wasm-unsafe-eval' `)
+            .replace("img-src ", `connect-src ${lib}; font-src ${lib} blob: data:; img-src `);
+        }
       } else {
         headers["Content-Security-Policy"] = "default-src 'none'";
       }

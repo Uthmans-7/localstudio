@@ -22,7 +22,7 @@ function el(tag, props = {}, children = []) {
     if (key === "class") node.className = value;
     else if (key === "text") node.textContent = value;
     else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-    else node.setAttribute(key, value);
+    else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : value);
   }
   for (const child of children) node.append(child);
   return node;
@@ -93,6 +93,8 @@ function renderBanners() {
 function renderChrome() {
   $("home-tab").classList.toggle("active", state.activeId === null);
   $("home").classList.toggle("active", state.activeId === null);
+  $("convert-tab").classList.toggle("active", state.activeId === "convert");
+  $("convert").classList.toggle("active", state.activeId === "convert");
   for (const tab of state.tabs) {
     const active = tab.id === state.activeId;
     tab.button.classList.toggle("active", active);
@@ -119,7 +121,7 @@ function activate(id) {
 }
 
 function cycle(step) {
-  const order = [null, ...state.tabs.map((t) => t.id)];
+  const order = [null, "convert", ...state.tabs.map((t) => t.id)];
   const index = order.indexOf(state.activeId);
   activate(order[(index + step + order.length) % order.length]);
 }
@@ -654,10 +656,10 @@ window.addEventListener("dragleave", () => $("dropzone").classList.remove("over"
 window.addEventListener("drop", async (event) => {
   event.preventDefault();
   $("dropzone").classList.remove("over");
-  for (const file of event.dataTransfer?.files || []) {
-    const filePath = ls.pathForFile(file);
-    if (filePath) await openPath(filePath);
-  }
+  const paths = [...(event.dataTransfer?.files || [])].map((file) => ls.pathForFile(file)).filter(Boolean);
+  // Files dropped on the Convert screen are queued for conversion, not opened.
+  if (state.activeId === "convert") await window.lsConvert.addFiles(paths);
+  else for (const filePath of paths) await openPath(filePath);
 });
 
 // ------------------------------------------------------------- start ----
@@ -690,6 +692,7 @@ window.addEventListener("drop", async (event) => {
       save: (id) => save(tabById(id)),
       saveAs: (id, mode, forcedPath) => saveAs(tabById(id), mode, forcedPath),
       frameOf: (id) => tabById(id)?.frame,
+      convert: window.lsConvert,
       answerDialogs: (answers) => ls.testControl({ answers }),
       dialogLog: () => ls.testControl({}),
       uno: (id, Command, Args) => post(tabById(id), "Send_UNO_Command", { Command, Args }),

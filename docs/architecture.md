@@ -41,6 +41,9 @@
 | `app/src/viewers/` | Sources of the built-in viewers, bundled by esbuild: `pdf-host.js` (adapts the stock pdf.js viewer to the sandbox and the message channel), `text.js` (CodeMirror editor), `markdown.js` (preview), `large-find.js`, `validate.js`, `encoding.js`, `image.js`, `common.js` (messaging) |
 | `app/src/renderer/viewers/` | Viewer pages and stylesheet; `dist/` holds the built bundles and their licence texts |
 | `app/scripts/build-viewers.mjs` | Bundles the viewers and collects third-party licence texts |
+| `app/src/main/convert.js` | Conversion backend: pre-flights inputs, lists possible targets and the facts behind lossy warnings, runs engine conversions, validates and writes outputs into approved folders |
+| `app/src/renderer/convert.js` | Convert screen: file list, targets, lossy-conversion confirmation, sequencing of jobs, progress |
+| `app/src/viewers/convert.js` | Sandboxed conversion worker: images, images to PDF, PDF merge/split/reorder, Markdown to HTML, PDF pages to PNG |
 | `app/src/preload/preload.js` | The only bridge to the shell page: a dozen explicit IPC calls |
 | `app/src/renderer/` | Shell UI (`index.html`, `app.js`, `styles.css`), licences page |
 | `app/scripts/fetch-engine.mjs` | Downloads the engine `.deb`s and pdf.js, verifies SHA-256 against `engine.lock.json`, unpacks without root |
@@ -93,6 +96,20 @@ engine converts and calls WOPI `PutRelativeFile` → host writes to the
 recorded target. For a same-family format the shell then swaps the tab to the
 new file; for PDF the document stays open.
 
+**Convert.** The Convert screen asks the main process to *plan* each input:
+the same pre-flight as Open, plus the list of targets and facts such as
+sheet count or transparency. Jobs then run one at a time by one of three
+routes. *Engine:* main reads the input, calls the engine's converter over
+its Unix socket, validates the result and writes it. *Worker frame:* the
+shell fetches the input bytes from its own origin and posts them to a
+hidden sandboxed frame, which posts result bytes back; the shell hands them
+to main to validate and write. *Mixed:* slides go engine → PDF → worker →
+PNGs; Markdown goes worker → HTML → engine. `Converter.write()` is the only
+place a converted file is created: the folder must have been chosen by the
+user, the name must be a plain file name with an allowed extension, the
+bytes must pass the checker for that extension, and an existing file is
+never replaced.
+
 **Failure handling.** A file the engine cannot load sets `map._fatal` inside
 the editor; the injected watchdog relays this so the tab shows an error and
 the file is untouched. If the engine process dies, the main process restarts
@@ -107,6 +124,8 @@ it and the shell reloads office tabs. PDFs do not depend on the engine.
 | Text / Markdown / image frame → app | `sandbox="allow-scripts"` and a `sandbox` CSP directive give the frame an opaque origin: no access to the shell page, the bridge, or storage. CSP `default-src 'none'`: no network, no inline script, no eval, no frames, no forms. Messages are matched to the frame by window identity |
 | Office editor frame → app | Different origin from the shell; no preload API |
 | pdf.js frame → app | Same sandbox as the other viewers. Its CSP additionally lets it load pdf.js's own library files from `/pdfjs/` (scripts, fonts, character maps) and nothing else. Embedded JavaScript and links are disabled |
+| Conversion worker frame → app | Same sandbox and message-only channel as the viewers; it receives bytes and returns bytes, never a path. Its CSP additionally allows pdf.js's library files for rasterising slides |
+| Convert screen → disk | Only through `Converter.write()`: user-approved folder, validated name and content, no overwrite |
 | App → network | `webRequest` cancels every request that is not to the two loopback origins; popups and foreign navigations denied; CSP on the shell page |
 | Engine supply chain | Versions and SHA-256 hashes pinned in `app/engine.lock.json` |
 
