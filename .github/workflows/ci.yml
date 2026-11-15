@@ -1,0 +1,67 @@
+# Lint and the tests that do not need the office engine.
+#
+# The engine (286 MB download, bubblewrap sandbox) is not available on
+# hosted runners, so the suites that drive it are run locally by
+# maintainers before a release: see CONTRIBUTING.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Python tooling — lint and unit tests
+        run: |
+          uv sync
+          uv run ruff check tools tests
+          uv run ruff format --check tools tests
+          uv run pytest -q tests/test_tools.py
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: JavaScript — syntax check and viewer bundles
+        working-directory: app
+        run: |
+          npm run lint
+          npm run build:viewers
+
+      - name: Fetch pdf.js (checksum-verified; the engine is not fetched)
+        working-directory: app
+        run: node scripts/fetch-engine.mjs --pdfjs-only
+
+      - name: End-to-end tests that need no engine (text, Markdown, images, PDF, HTML)
+        working-directory: app
+        run: >
+          npx playwright test
+          tests/07-text.spec.mjs tests/08-markdown.spec.mjs tests/09-images.spec.mjs
+          tests/10-pdf.spec.mjs tests/11-html.spec.mjs
+
+      - name: Keep failure details
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            app/test-results/
+            test-out/e2e-report.json
+          if-no-files-found: ignore

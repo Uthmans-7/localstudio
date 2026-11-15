@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/OWNER/REPO/security/advisories/new
+    about: Please report security problems privately. See SECURITY.md.
+  - name: Problem with the office engine itself (layout, formulas, a file LibreOffice also gets wrong)
+    url: https://github.com/CollaboraOnline/online/issues
+    about: LocalStudio bundles Collabora Online unmodified; engine bugs are best reported upstream.

@@ -95,7 +95,8 @@ async function fetchPdfjs() {
 }
 
 try {
-  await fetchEngine();
+  // --pdfjs-only: for CI and for trying the viewers without the 286 MB engine.
+  if (!process.argv.includes("--pdfjs-only")) await fetchEngine();
   await fetchPdfjs();
 } catch (err) {
   console.error(`fetch-engine failed: ${err.message}`);
