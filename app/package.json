@@ -18,6 +18,7 @@
     "test:all": "npm test && cd .. && uv run pytest -q",
     "dist:appimage": "node scripts/fetch-engine.mjs && node scripts/build-viewers.mjs && electron-builder --linux AppImage",
     "build:viewers": "node scripts/build-viewers.mjs",
+    "screenshots": "node scripts/build-viewers.mjs && node scripts/screenshots.mjs",
     "prestart": "node scripts/build-viewers.mjs",
     "pretest": "node scripts/build-viewers.mjs"
   },

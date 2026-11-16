@@ -208,13 +208,14 @@ left on purpose):
 - `SECURITY.md`: enable GitHub private vulnerability reporting; add an
   e-mail address if wanted (see the HTML comment there).
 - `app/package.json`: `homepage` is `https://example.invalid/localstudio`.
-- `docs/screenshots/`: capture the images the README references
-  (`docs/screenshots/README.md` lists them); until then the README shows
-  broken images.
 - **The CI workflow has never run on GitHub.** The same commands pass
   locally with the engine removed (88 tests), but Electron on a hosted
   runner may need extra system packages or flags; watch the first run.
 - Install the `.deb` once and confirm it starts (open issue 1).
+
+README screenshots are generated from a real session by
+`cd app && npm run screenshots` (see `docs/screenshots/README.md`);
+re-run it after visible UI changes.
 
 Found during this round and worth knowing:
 

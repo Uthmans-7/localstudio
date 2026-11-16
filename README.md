@@ -14,7 +14,7 @@ no network and cannot see your other files.
 > been verified by the author. Read [Limitations](#limitations-read-this)
 > and [SECURITY.md](SECURITY.md) before relying on it.
 
-<!-- Screenshots: see docs/screenshots/README.md for what to capture. -->
+<!-- Screenshots: regenerate with `cd app && npm run screenshots` (docs/screenshots/README.md). -->
 | | |
 |---|---|
 | ![Editing a Word document](docs/screenshots/editor-docx.png) | ![Convert screen](docs/screenshots/convert.png) |
